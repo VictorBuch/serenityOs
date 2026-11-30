@@ -5,38 +5,38 @@
     "hash": "sha256-Q4Ou9noHzDcK0lCm7WABUgXT5sRj+vP/Sw9nuBeMz8g="
   },
   "filmcraft": {
-    "version": "0.20.1",
-    "assetId": 737426000,
-    "hash": "sha256-Pk/qPLjUc+aPGJoKh5K6RhYPq1B62rOriSAHP9QfJPo="
+    "version": "0.21.0",
+    "assetId": 806225342,
+    "hash": "sha256-QCP4yGTuK/m2YxnNW25xnmbF9JuJJyCueL9iJTr4050="
   },
   "lightcraft": {
-    "version": "0.21.1",
-    "assetId": 737897211,
-    "hash": "sha256-sSPeFpFYCaeeZLpO467p4c3tbvI7c3wG+Bzcfi8obWI="
+    "version": "0.22.0",
+    "assetId": 806088150,
+    "hash": "sha256-EDsxeAR752jSn4hhYwhgSjR0wwVXW9QvkiEDk58VJGw="
   },
   "pdfcraft": {
-    "version": "0.22.0",
-    "assetId": 781277080,
-    "hash": "sha256-qJk/nuluh6zOz5CvQib/YKhLnheHrp/Y+kj/4Tlrw14="
+    "version": "0.23.0",
+    "assetId": 811248126,
+    "hash": "sha256-Tt49vJZct8elE5KoOM7wVR8XN7HYpLkY5tG72IN05Lw="
   },
   "figcraft": {
-    "version": "0.18.1",
-    "assetId": 737531213,
-    "hash": "sha256-gnbSrFXG939686QRqbAEFdP+sLWWB6VFIzETQOZT/Bk="
+    "version": "0.19.0",
+    "assetId": 810974991,
+    "hash": "sha256-/WQOezr4GlqGYcgI81POTwkC0uBa8RH2Gvno1gNDO2A="
   },
   "vectorcraft": {
-    "version": "0.24.1",
-    "assetId": 737945998,
-    "hash": "sha256-oJBRQlL94UVJWsb8Zdb/ExHWmJmOV7pDTV0IlsPR+/o="
+    "version": "0.25.0",
+    "assetId": 811437573,
+    "hash": "sha256-DXxbZnY2PmveT1XZDorSLiKXkOF7bvCGfErDGyB8QOA="
   },
   "effectcraft": {
-    "version": "0.25.1",
-    "assetId": 784534806,
-    "hash": "sha256-byn/fgNZkJ/h2/b9PP2EMKA2I0m2EsXrLPyP7nueJ2A="
+    "version": "0.26.0",
+    "assetId": 807773058,
+    "hash": "sha256-0XYDXv1auwqLVeOHUEqpz3HQC0+9Vi0g9o+t9v7HN1c="
   },
   "figcraft-server": {
-    "version": "0.18.1",
-    "assetId": 737531552,
-    "hash": "sha256-IVth5bHdW0tNGTUJt75UAQ47kp3Rm5o6hfsTV1Oc3Ng="
+    "version": "0.19.0",
+    "assetId": 810975460,
+    "hash": "sha256-dFg5Xp/0eysAY9B7IbVszwJ4NPdTaUGWVmenFFWSHto="
   }
 }

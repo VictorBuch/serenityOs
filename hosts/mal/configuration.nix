@@ -299,6 +299,9 @@ in
     qbittorrent-vpn = {
       qui.enable = true;
       mousehole.enable = true;
+      # MAM session is ASN-locked; de-frankfurt exits are all AS206092. A second
+      # region from another provider would invalidate the session on failover.
+      pia.locations = "de-frankfurt";
     };
 
     # Syncthing keeps subfolders of copyparty's /mnt/pool/files two-way synced

@@ -24,6 +24,8 @@
           type = lib.types.str;
           # Two regions so one briefly vanishing from PIA's server list (as
           # de_berlin did on 2026-09-27) doesn't leave nothing to connect to.
+          # Hosts using mousehole should pin a single region: a region on a
+          # different ASN breaks an ASN-locked MAM session.
           default = "de_berlin,de-frankfurt";
           description = "PIA locations (comma-separated, port-forward capable regions only)";
         };

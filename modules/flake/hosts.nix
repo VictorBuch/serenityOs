@@ -119,6 +119,7 @@ let
         "cli-tools"
         "handy"
         "localsend"
+        "luciole"
         "syncthing"
         "system-tools"
         "activitywatch"

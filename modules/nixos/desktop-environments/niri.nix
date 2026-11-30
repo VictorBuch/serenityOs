@@ -42,7 +42,6 @@
 
         environment.systemPackages =
           (with pkgs; [
-            nautilus
             xwayland-satellite # X11 compatibility layer for niri
           ])
           ++ [

@@ -165,6 +165,7 @@ in
     };
     session = {
       makeDefault = false;
+      fileManager = "luciole";
       outputs = [
         {
           name = "DP-2";

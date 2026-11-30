@@ -35,6 +35,8 @@
       flake = false;
     };
 
+    luciole.url = "github:noctalia-dev/luciole";
+
     mangowm = {
       url = "github:mangowm/mango";
       inputs.nixpkgs.follows = "nixpkgs";

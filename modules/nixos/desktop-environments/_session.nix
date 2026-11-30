@@ -132,6 +132,7 @@ in
     fileManager = lib.mkOption {
       type = lib.types.enum [
         "dolphin"
+        "luciole"
         "nautilus"
       ];
       default = "dolphin";

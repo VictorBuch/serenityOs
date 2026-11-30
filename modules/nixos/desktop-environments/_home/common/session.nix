@@ -13,6 +13,10 @@ let
       desktopFile = "org.kde.dolphin.desktop";
       dbusExec = "${pkgs.kdePackages.dolphin}/bin/dolphin --daemon";
     };
+    luciole = {
+      desktopFile = "dev.noctalia.luciole.desktop";
+      dbusExec = "${osConfig.programs.luciole.package}/bin/luciole --file-manager-service";
+    };
     nautilus = {
       desktopFile = "org.gnome.Nautilus.desktop";
       dbusExec = "${pkgs.nautilus}/bin/nautilus --gapplication-service";

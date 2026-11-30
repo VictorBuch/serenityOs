@@ -282,6 +282,32 @@
               # Come back with pia-tun (see docker-qbittorrent's upheldBy).
               upheldBy = [ "docker-pia-tun.service" ];
             };
+
+            # mousehole only logs its failures; check the latest outcome and alert via
+            # ntfy-job@ (topic mal-jobs). It failed silently for 5 weeks in Oct-Nov 2026.
+            systemd.services.mousehole-check = {
+              description = "Check that mousehole can update the MAM seedbox IP";
+              onFailure = [ "ntfy-job@%n.service" ];
+              serviceConfig.Type = "oneshot";
+              script = ''
+                last=$(${pkgs.systemd}/bin/journalctl -u docker-mousehole.service -o cat -n 500 --no-pager \
+                  | ${pkgs.gnugrep}/bin/grep -E '^(IP address updated with MAM|Failed to update IP address with MAM)' \
+                  | ${pkgs.coreutils}/bin/tail -n 1)
+                echo "latest mousehole result: ''${last:-<none>}"
+                case "$last" in
+                  "Failed to update IP address with MAM"*)
+                    echo "Set a new MAM session cookie in the Mousehole web UI (session must be ASN-locked to the PIA exit ASN, with dynamic seedbox enabled)."
+                    exit 1 ;;
+                esac
+              '';
+            };
+            systemd.timers.mousehole-check = {
+              wantedBy = [ "timers.target" ];
+              timerConfig = {
+                OnCalendar = "*-*-* 00/6:30";
+                Persistent = true;
+              };
+            };
           })
         ]
       );

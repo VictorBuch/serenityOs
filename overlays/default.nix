@@ -24,7 +24,9 @@ in
 
   # storytold Craft apps (PhotoCraft, FilmCraft, ...) from release tarballs; bump with
   # packages/craft-apps/update.sh
-  craft-apps = final.callPackage ../packages/craft-apps { };
+  craft-apps = final.callPackage ../packages/craft-apps { } // {
+    figcraft = final.callPackage ../packages/craft-apps/figcraft-fork.nix { };
+  };
   figcraft-server = final.callPackage ../packages/craft-apps/figcraft-server.nix { };
 
   # Rocksmith .psarc -> fee[dB]ack .feedpak converter, installed alongside the app

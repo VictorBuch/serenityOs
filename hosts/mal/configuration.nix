@@ -135,11 +135,6 @@ in
         owner = "root";
         group = "root";
       };
-      "mam/session_cookie" = {
-        mode = "0400";
-        owner = "root";
-        group = "root";
-      };
       "immich/db_password" = {
         mode = "0400";
         owner = "root";

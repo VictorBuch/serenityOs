@@ -26,6 +26,13 @@ in
     networkmanager.plugins = with pkgs; [
       networkmanager-openvpn
     ];
+    # Lets containers (e.g. imgproxy) reach dev servers via host.docker.internal.
+    firewall.interfaces."br-+".allowedTCPPortRanges = [
+      {
+        from = 3000;
+        to = 3010;
+      }
+    ];
   };
 
   user.userName = username;

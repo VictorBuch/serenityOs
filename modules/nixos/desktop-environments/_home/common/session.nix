@@ -97,8 +97,8 @@ in
     {
       appId = config.home.desktop.apps.${session.fileManager}.regex;
       float = true;
-      width = 0.7;
-      height = 0.7;
+      width = 0.8;
+      height = 0.8;
     }
     {
       appId = "^(${lib.concatStringsSep "|" dialogApps})$";

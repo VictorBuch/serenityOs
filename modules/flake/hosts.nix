@@ -100,6 +100,7 @@ let
         "minecraft"
         "ps2"
         "ps3"
+        "xbox360"
         "retroarch"
         "es-de"
         "steam"

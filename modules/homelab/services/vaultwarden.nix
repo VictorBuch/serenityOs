@@ -27,7 +27,7 @@
           DOMAIN = r.url;
           ROCKET_ADDRESS = "127.0.0.1";
           ROCKET_PORT = r.port;
-          SIGNUPS_ALLOWED = true;
+          SIGNUPS_ALLOWED = false;
           INVITATIONS_ALLOWED = false;
           SHOW_PASSWORD_HINT = false;
         };

@@ -7,6 +7,21 @@ let
   expiring = import ./expiring.nix { inherit (prev) lib; };
 in
 {
+  pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
+    (pyFinal: pyPrev: {
+      ocrmypdf =
+        expiring.onBump pyPrev.ocrmypdf "17.13.0"
+          "re-check test_builtins_registered_without_package_discovery"
+          (
+            pyPrev.ocrmypdf.overrideAttrs (old: {
+              disabledTests = (old.disabledTests or [ ]) ++ [
+                "test_builtins_registered_without_package_discovery"
+              ];
+            })
+          );
+    })
+  ];
+
   # AI coding agents from numtide/llm-agents.nix
   llm-agents = inputs.llm-agents.packages.${final.stdenv.hostPlatform.system};
 

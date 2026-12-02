@@ -185,6 +185,7 @@ let
         "obsidian"
         "cli-tools"
         "localsend"
+        "herdr"
       ];
       class = "darwin";
     }

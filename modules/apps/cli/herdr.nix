@@ -1,8 +1,8 @@
-{
-  flake.modules.nixos.herdr =
+let
+  packages =
     { pkgs, ... }:
     {
-      environment.systemPackages = with pkgs; [
+      environment.systemPackages = [
         pkgs.herdr
         pkgs.herdr-desktop
         pkgs.jujutsu
@@ -11,6 +11,10 @@
         pkgs.jq
       ];
     };
+in
+{
+  flake.modules.nixos.herdr = packages;
+  flake.modules.darwin.herdr = packages;
   flake.modules.homeManager.herdr =
     { pkgs, lib, ... }:
     {

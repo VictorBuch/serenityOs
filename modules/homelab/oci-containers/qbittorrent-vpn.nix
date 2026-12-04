@@ -251,12 +251,27 @@
               };
             };
 
+            sops.secrets."mam/MOUSEHOLE_AUTH_PASSWORD" = {
+              owner = "root";
+              group = "root";
+            };
+
+            sops.templates."mousehole-env" = {
+              content = ''
+                MOUSEHOLE_AUTH_PASSWORD=${config.sops.placeholder."mam/MOUSEHOLE_AUTH_PASSWORD"}
+              '';
+              owner = "root";
+              group = "root";
+              mode = "0400";
+            };
+
             # mousehole runs inside pia-tun's netns so it sees the PIA exit IP/ASN.
             # Cookie is set via mousehole's own web UI on first boot (not via sops);
             # state persists in /var/lib/mousehole across restarts.
             virtualisation.oci-containers.containers.mousehole = {
-              image = "tmmrtn/mousehole:latest";
-              pull = "always";
+              # Pinned: :latest jumped to 0.6.0 (2026-12-01), which requires auth env vars;
+              # an unannounced bump like that crash-looped the service.
+              image = "tmmrtn/mousehole:0.6.0";
               autoStart = true;
               dependsOn = [ "pia-tun" ];
 
@@ -267,6 +282,10 @@
               environment = {
                 TZ = "Europe/Copenhagen";
               };
+
+              environmentFiles = [
+                config.sops.templates."mousehole-env".path
+              ];
 
               extraOptions = [
                 "--network=container:pia-tun"

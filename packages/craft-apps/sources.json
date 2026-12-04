@@ -15,9 +15,9 @@
     "hash": "sha256-EDsxeAR752jSn4hhYwhgSjR0wwVXW9QvkiEDk58VJGw="
   },
   "pdfcraft": {
-    "version": "0.23.1",
-    "assetId": 815875120,
-    "hash": "sha256-y6K59CU47YCL0H46T1JtfrvXOj9pWwtdSSMu78jNlDU="
+    "version": "0.23.2",
+    "assetId": 821836656,
+    "hash": "sha256-gihdRb2cpFCsRTEyjUW7JfGmBjzpqO8+gMp2V46khX4="
   },
   "figcraft": {
     "version": "0.19.0",
@@ -25,9 +25,9 @@
     "hash": "sha256-/WQOezr4GlqGYcgI81POTwkC0uBa8RH2Gvno1gNDO2A="
   },
   "vectorcraft": {
-    "version": "0.25.1",
-    "assetId": 814671817,
-    "hash": "sha256-y2SHE4Kak7ogUhEGA9npbx9hBBw54hxVXjwYtg7+LfQ="
+    "version": "0.25.2",
+    "assetId": 826112499,
+    "hash": "sha256-QdYHl5vb4BL4zWAeojdiEjAmpNsO1EcarugtEUYzEDc="
   },
   "effectcraft": {
     "version": "0.26.0",

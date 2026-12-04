@@ -281,6 +281,7 @@
 
               environment = {
                 TZ = "Europe/Copenhagen";
+                MOUSEHOLE_ALLOWED_HOSTS = "${records.mousehole.subdomain}.${records.mousehole.domain}";
               };
 
               environmentFiles = [

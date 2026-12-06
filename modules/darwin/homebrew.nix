@@ -29,7 +29,6 @@
 
           # Taps (additional repositories)
           taps = [
-            "PeonPing/tap"
           ];
 
           # Formulae (CLI tools)
@@ -45,15 +44,12 @@
           casks = [
             "1password"
             "amethyst"
-            "anki"
             "betterdisplay"
             "bitwarden"
-            "ghostty"
             "orbstack"
-            "qmk-toolbox"
             "raycast"
-            "zed"
             "gcloud-cli"
+            "unity-hub"
           ];
 
           # Mac App Store apps (requires mas CLI tool)

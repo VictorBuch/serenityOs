@@ -44,8 +44,8 @@ in
 
     # TO BE MOVED LATER
     tailscale
-    flutter
-    postman
+    #flutter
+    #postman
     sops
   ];
 

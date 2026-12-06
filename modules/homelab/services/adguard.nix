@@ -32,6 +32,11 @@
         # Configure Unbound as the recursive DNS resolver
         services.unbound = {
           enable = true;
+          # Unbound sits behind AdGuard on :5335, so it is not the local resolver.
+          # Left on, this sets resolvconf's `name_servers='127.0.0.1 ::1'`, which
+          # replaces networking.nameservers and drops mal's 1.1.1.1 fallback: one
+          # AdGuard crash then takes out all of mal's DNS.
+          resolveLocalQueries = false;
           settings = {
             server = {
               interface = [ "127.0.0.1" ];

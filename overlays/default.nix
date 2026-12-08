@@ -195,13 +195,11 @@ in
         mapAttrsToList
         ;
 
-      # Version-locked to the nixpkgs-resolve input, not our rolling nixpkgs.
-      resolvePkgs = import inputs.nixpkgs-resolve {
-        system = final.stdenv.hostPlatform.system;
-        config = {
-          allowUnfree = true;
-        };
-      };
+      # Built from the same rolling nixpkgs as everything else. The byte
+      # patches below still carry exact-hit-count guards, so a Resolve bump
+      # fails the build loudly instead of silently shipping an unpatched
+      # binary.
+      resolvePkgs = prev;
 
       # Each entry is one byte substitution. To add another, append an attrset:
       #
@@ -251,7 +249,7 @@ in
         # of $0x13f; $1 carries the matched bytes through unchanged.
         {
           name = "invert-einval-guard";
-          find = ''\x74(.\xBF\x16\x00\x00\x00\xBE.\x01\x00\x00\xE8..\x05)'';
+          find = ''\x74(.\xBF\x16\x00\x00\x00\xBE.\x01\x00\x00\xE8..\xFF)'';
           replace = ''\x75$1'';
         }
       ];
@@ -292,13 +290,11 @@ in
         };
       };
     in
-    # The FHS sandbox runs on resolvePkgs' glibc, but by default it loads the
-    # host's GL driver and OpenCL ICD from /run/opengl-driver, which are built
-    # against our rolling nixpkgs. Once the two glibcs drift apart (2.42 vs 2.44
-    # in Nov 2026) every GL/CL call dies with "stack smashing detected" and
-    # Resolve aborts at startup. So hand it mesa and the ROCm ICD from the same
-    # pinned nixpkgs. The session's Qt env is for Qt 6 on Wayland; Resolve's
-    # bundled Qt 5 has no wayland plugin and crashes on host Qt plugins.
+    # The FHS sandbox would by default load the host's GL driver and OpenCL
+    # ICD from /run/opengl-driver; pinning mesa and the ROCm ICD here keeps
+    # them on the exact same build as the Resolve binaries. The session's Qt
+    # env is for Qt 6 on Wayland; Resolve's bundled Qt 5 has no wayland
+    # plugin and crashes on host Qt plugins.
     final.symlinkJoin {
       name = "davinci-resolve-studio-${patched.version}";
       inherit (patched) version meta;

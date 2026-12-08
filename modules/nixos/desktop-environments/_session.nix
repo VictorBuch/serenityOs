@@ -142,7 +142,12 @@ in
 
   config = lib.mkIf cfg.enable {
 
-    desktop.loginManager.sddm.enable = true;
+    assertions = [
+      {
+        assertion = config.services.displayManager.sddm.enable;
+        message = "A Session needs a login manager: add \"sddm\" to the host's features.";
+      }
+    ];
 
     services.displayManager.defaultSession = lib.mkIf cfg.makeDefault cfg.name;
 

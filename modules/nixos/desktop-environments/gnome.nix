@@ -7,16 +7,13 @@
       ...
     }:
     {
+      imports = [ ./_session.nix ];
 
-      options = {
-        desktop.environment.gnome.enable = lib.mkEnableOption "the GNOME Desktop Environment";
-      };
-
-      config = lib.mkIf config.desktop.environment.gnome.enable {
+      config = {
         services.xserver.enable = true;
         # GDM only when nothing else has claimed the login manager.
         services.displayManager.gdm.enable =
-          !(config.desktop.environment.kde.enable || config.desktop.session.enable);
+          !config.services.displayManager.sddm.enable;
         services.desktopManager.gnome.enable = true;
         environment.gnome.excludePackages =
           (with pkgs; [

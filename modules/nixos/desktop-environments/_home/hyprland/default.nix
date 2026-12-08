@@ -12,7 +12,6 @@
   ];
 
   home.desktop = {
-    compositor.hyprland.enable = lib.mkDefault true;
     shell.noctalia.enable = lib.mkDefault true;
     common = {
       rofi.enable = lib.mkDefault true;

@@ -12,7 +12,7 @@ The Wayland (or X11) program that owns windows, outputs, and input. `mango` and
 and it states no Session facts: it is an adapter that renders the Session's
 outputs, input, autostart and Window Rules in its own syntax, and keeps only
 keybind placement, layout tuning, and where apps land.
-_Option_: `desktop.compositor.<name>.enable`
+_Aspect_: `<name>` in the host's `features` (listed = running; `sddm` must be listed too)
 _Avoid_: window manager, WM, desktop environment
 
 **Shell**:
@@ -36,7 +36,7 @@ _Avoid_: IPC call, shell command, keybind
 A prepackaged Compositor + Shell + application suite shipped as one unit —
 `gnome`, `kde`. Mutually exclusive with running a standalone Compositor+Shell
 pair.
-_Option_: `desktop.environment.<name>.enable`
+_Aspect_: `<name>` in the host's `features`
 _Avoid_: DE (when a Compositor is what is meant)
 
 **Session**:

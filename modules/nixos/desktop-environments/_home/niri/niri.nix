@@ -12,11 +12,7 @@ let
   '';
 in
 {
-  options = {
-    home.desktop.compositor.niri.enable = lib.mkEnableOption "Enables niri home manager";
-  };
-
-  config = lib.mkIf config.home.desktop.compositor.niri.enable {
+  config = {
     home.liveSeams = {
       niri.path = ".config/niri/config.kdl";
       niri-cfg.path = ".config/niri/cfg";

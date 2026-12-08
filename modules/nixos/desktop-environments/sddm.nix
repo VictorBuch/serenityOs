@@ -12,12 +12,7 @@
     in
     {
       imports = [ inputs.silentSDDM.nixosModules.default ];
-
-      options = {
-        desktop.loginManager.sddm.enable = lib.mkEnableOption "SDDM as the login manager";
-      };
-
-      config = lib.mkIf config.desktop.loginManager.sddm.enable {
+      config = {
         programs.silentSDDM = {
           enable = true;
           theme = "default";

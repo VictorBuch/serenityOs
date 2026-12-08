@@ -18,7 +18,6 @@
 
   home.desktop = {
     compositor.mango = {
-      enable = lib.mkDefault true;
       focus-or-run.enable = lib.mkDefault true;
       tag-toggle.enable = lib.mkDefault true;
     };

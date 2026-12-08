@@ -9,12 +9,7 @@
     }:
     {
       imports = [ ./_session.nix ];
-
-      options = {
-        desktop.compositor.hyprland.enable = lib.mkEnableOption "Hyprland (dynamic tiling Wayland compositor)";
-      };
-
-      config = lib.mkIf config.desktop.compositor.hyprland.enable {
+      config = {
 
         desktop.session = {
           enable = true;

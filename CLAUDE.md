@@ -12,7 +12,7 @@ This is a personal NixOS/nix-darwin configuration repository using Nix flakes. T
 
 **NixOS Hosts:**
 
-- **jayne**: Primary desktop system (niri; mango, Hyprland, GNOME and KDE available but off)
+- **jayne**: Primary desktop system (niri; switch by swapping it for `mango`, `hyprland`, `gnome` or `kde` in `features`)
 - **mal**: Homelab server with services and static IP (192.168.0.243)
 - **wash**: Public Netcup VPS running Pangolin (edge for \*.victorbuch.com)
 

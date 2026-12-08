@@ -74,9 +74,7 @@ let
   );
 in
 {
-  options.home.desktop.compositor.hyprland.enable = lib.mkEnableOption "Hyprland home config";
-
-  config = lib.mkIf config.home.desktop.compositor.hyprland.enable {
+  config = {
 
     home.liveSeams.hyprland.path = ".config/hypr/local.lua";
 

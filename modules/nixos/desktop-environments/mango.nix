@@ -9,12 +9,7 @@
     }:
     {
       imports = [ ./_session.nix ];
-
-      options = {
-        desktop.compositor.mango.enable = lib.mkEnableOption "Mango (dwl-based wlroots compositor)";
-      };
-
-      config = lib.mkIf config.desktop.compositor.mango.enable {
+      config = {
 
         desktop.session = {
           enable = true;

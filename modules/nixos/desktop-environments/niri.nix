@@ -9,12 +9,7 @@
     }:
     {
       imports = [ ./_session.nix ];
-
-      options = {
-        desktop.compositor.niri.enable = lib.mkEnableOption "Niri (scrollable-tiling wlroots compositor)";
-      };
-
-      config = lib.mkIf config.desktop.compositor.niri.enable {
+      config = {
 
         desktop.session = {
           enable = true;

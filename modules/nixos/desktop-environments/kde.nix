@@ -43,14 +43,9 @@
       };
     in
     {
+      imports = [ ./_session.nix ];
 
-      options = {
-        desktop.environment.kde.enable = lib.mkEnableOption "the KDE Plasma Desktop Environment";
-      };
-
-      config = lib.mkIf config.desktop.environment.kde.enable {
-        desktop.loginManager.sddm.enable = true;
-
+      config = {
         services = {
           xserver.enable = true; # optional
           displayManager.sddm.enable = true;

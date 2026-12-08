@@ -158,11 +158,6 @@ in
 
   # Desktop environments
   desktop = {
-    compositor = {
-      mango.enable = false;
-      hyprland.enable = false;
-      niri.enable = true;
-    };
     session = {
       makeDefault = false;
       fileManager = "luciole";
@@ -186,8 +181,6 @@ in
         "ghostty"
       ];
     };
-    environment.gnome.enable = false;
-    environment.kde.enable = false;
   };
 
   apps.audio.reaper.wineTrack = "modern";

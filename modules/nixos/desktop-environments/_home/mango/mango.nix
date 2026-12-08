@@ -85,11 +85,7 @@ let
 in
 
 {
-  options = {
-    home.desktop.compositor.mango.enable = lib.mkEnableOption "Enables mango home manager";
-  };
-
-  config = lib.mkIf config.home.desktop.compositor.mango.enable {
+  config = {
 
     home.liveSeams.mango = {
       path = ".config/mango/local.conf";

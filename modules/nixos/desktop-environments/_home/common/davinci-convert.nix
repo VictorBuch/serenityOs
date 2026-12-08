@@ -303,6 +303,13 @@ let
     [ "$failures" -eq 0 ]
   '';
 
+  # Sorts a trip's camera files into Days/ folders, converting via the above
+  tripIngest = pkgs.writeShellApplication {
+    name = "trip-ingest";
+    runtimeInputs = [ pkgs.exiftool davinciConvertScript ];
+    text = ''exec ${pkgs.python3}/bin/python3 -I ${./trip-ingest.py} "$@"'';
+  };
+
   # Status check script for the bar widget
   davinciConvertStatus = pkgs.writeShellScriptBin "davinci-convert-status" ''
     #!/bin/bash
@@ -512,6 +519,7 @@ in
     home.packages = [
       davinciConvertScript
       davinciConvertStatus
+      tripIngest
       pkgs.ffmpeg
       pkgs.foot
       pkgs.libnotify

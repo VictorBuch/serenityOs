@@ -55,10 +55,6 @@ in
   programs = {
     # Enable binaries to work
     nix-ld.enable = true;
-    nix-ld.libraries = with pkgs; [
-      # add any missing dynamic libraries for unpackaged programs here
-      libz
-    ];
 
     neovim.defaultEditor = true;
   };

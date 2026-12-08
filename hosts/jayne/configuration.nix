@@ -75,7 +75,6 @@ in
 
     # Binary compatibility for unpackaged programs
     nix-ld.enable = true;
-    nix-ld.libraries = with pkgs; [ libz ];
   };
 
   # Flake HM modules that define options our modules use. noctalia is not

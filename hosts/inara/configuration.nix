@@ -45,7 +45,6 @@ in
     # TO BE MOVED LATER
     tailscale
     flutter
-    opencode
     postman
     sops
   ];

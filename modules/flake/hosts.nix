@@ -75,7 +75,7 @@ let
         "zen"
         "herdr"
         "jujutsu"
-        "opencode"
+        "pi"
         "sesh"
         "zsh"
         "discord"
@@ -166,7 +166,7 @@ let
       features = shell ++ [
         "yubikey"
         "jujutsu"
-        "opencode"
+        "pi"
         "sesh"
         "discord"
         "signal"

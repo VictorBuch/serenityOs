@@ -16,47 +16,39 @@ in
       ];
     };
 
-  flake.modules.homeManager.llama-cpp = {
-    programs.opencode.settings.agents.qwen = {
-      mode = "primary";
-      model = "llama-cpp/local";
-      description = "Local Qwen4 via llama.cpp with a small prompt and core tools only";
-      system = "You are a concise coding assistant working in the user's repository. Use the tools to read and edit files and run commands. Keep answers short.";
-      permissions =
-        map
-          (action: {
-            inherit action;
-            resource = "*";
-            effect = "deny";
-          })
-          [
-            "execute"
-            "subagent"
-            "question"
-            "generate_image"
-            "generate_video"
-            "websearch"
-            "webfetch"
-            "skill"
-            "automation_*"
-            "opencode_*"
-            "gitea_*"
-            "nixos_*"
-            "dart_*"
-          ];
+  flake.modules.homeManager.llama-cpp.programs.pi-coding-agent = {
+    settings = {
+      defaultProvider = "llama-cpp-local";
+      defaultModel = "qwen";
+      modelThinkingLevels."llama-cpp-local/qwen" = "low";
     };
-
-    programs.opencode.settings.provider.llama-cpp = {
-      npm = "@ai-sdk/openai-compatible";
+    models.providers.llama-cpp-local = {
       name = "llama.cpp (local)";
-      options.baseURL = "http://127.0.0.1:${port}/v1";
-      models.local = {
-        name = "llama-server";
-        limit = {
-          inherit context;
-          output = 8192;
-        };
-      };
+      baseUrl = "http://127.0.0.1:${port}/v1";
+      api = "openai-completions";
+      apiKey = "none";
+      models = [
+        {
+          id = "qwen";
+          name = "Qwen4 35B-A3B";
+          reasoning = true;
+          thinkingLevelMap = {
+            minimal = null;
+            low = "low";
+            medium = null;
+            high = "high";
+            xhigh = "xhigh";
+          };
+          contextWindow = context;
+          maxTokens = 8192;
+          cost = {
+            input = 0;
+            output = 0;
+            cacheRead = 0;
+            cacheWrite = 0;
+          };
+        }
+      ];
     };
   };
 }

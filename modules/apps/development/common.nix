@@ -20,7 +20,6 @@ let
         pkgs.jjui
         pkgs.lazyjj
         pkgs.go
-        pkgs.opencode
         pkgs.bun
         pkgs.pnpm
         pkgs.gh

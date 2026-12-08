@@ -10,7 +10,6 @@
     with lib;
 
     let
-      cfg = config.homelab.home-assistant;
       haConfigDir = config.services.home-assistant.configDir;
 
       # m3-cards (github.com/j0sp0r/m3-cards) is not in nixpkgs; one prebuilt JS bundle
@@ -64,49 +63,63 @@
 
         # HA defaults to UMask 0077 (new files 0600). Relax so hass-group members
         # can reach files HA creates from now on.
-        systemd.services.home-assistant.serviceConfig.UMask = mkForce "0007";
+        systemd = {
+          services = {
+            hass-acl-watchdog = {
+              description = "Repair serenity ACL mask on Home Assistant config dir";
+              serviceConfig = {
+                ExecStart = "${aclRepair}";
+                Type = "oneshot";
+              };
+              unitConfig = {
+                ConditionPathIsDirectory = haConfigDir;
+              };
+            };
+            home-assistant = {
+              serviceConfig = {
+                ExecStartPost = [
+                  "-${aclStartPost}"
+                ];
+                UMask = mkForce "0007";
+              };
+            };
+          };
+          timers = {
+            hass-acl-watchdog = {
+              timerConfig = {
+                OnBootSec = "2min";
+                OnUnitActiveSec = "5min";
+              };
+              wantedBy = [ "timers.target" ];
+            };
+          };
+          tmpfiles = {
+            rules = [
+              "f ${haConfigDir}/automations.yaml 0644 hass hass"
+              "f ${haConfigDir}/scenes.yaml 0644 hass hass"
+              "f ${haConfigDir}/scripts.yaml 0644 hass hass"
+              # Make the state dir group-traversable + writable for the hass group...
+              "z ${haConfigDir} 0770 hass hass - -"
+              # ...and grant serenity a recursive rw ACL so even files HA wrote with a
+              # restrictive mode (e.g. .storage/*) stay accessible. Re-applied on every
+              # rebuild/boot; the default (d:) entry covers newly-created files, and
+              # the explicit m: entry restores the mask a chmod 0700 zeroes out.
+              "A+ ${haConfigDir} - - - - u:serenity:rwX,m::rwx,d:u:serenity:rwX,d:m::rwx"
+            ];
+          };
+        };
 
         # Re-grant serenity's ACL after HA has fully started (see aclStartPost —
         # a plain ExecStartPost setfacl loses the race against whatever re-locks
         # the dir to 0700 during startup). Runs as the `hass` user, which owns the
         # dir, so setfacl is allowed. The `-` prefix means a failure here never
         # blocks HA from starting.
-        systemd.services.home-assistant.serviceConfig.ExecStartPost = [
-          "-${aclStartPost}"
-        ];
 
         # Safety net: the re-locker is unidentified and has struck at runtime
         # without an HA restart, so reassert the ACL mask every few minutes.
         # aclRepair exits early when the mask is intact, so this is ~free.
-        systemd.services.hass-acl-watchdog = {
-          description = "Repair serenity ACL mask on Home Assistant config dir";
-          unitConfig.ConditionPathIsDirectory = haConfigDir;
-          serviceConfig = {
-            Type = "oneshot";
-            ExecStart = "${aclRepair}";
-          };
-        };
-        systemd.timers.hass-acl-watchdog = {
-          wantedBy = [ "timers.target" ];
-          timerConfig = {
-            OnBootSec = "2min";
-            OnUnitActiveSec = "5min";
-          };
-        };
 
         # Create empty yaml files for UI-managed configs if they don't exist
-        systemd.tmpfiles.rules = [
-          "f ${haConfigDir}/automations.yaml 0644 hass hass"
-          "f ${haConfigDir}/scenes.yaml 0644 hass hass"
-          "f ${haConfigDir}/scripts.yaml 0644 hass hass"
-          # Make the state dir group-traversable + writable for the hass group...
-          "z ${haConfigDir} 0770 hass hass - -"
-          # ...and grant serenity a recursive rw ACL so even files HA wrote with a
-          # restrictive mode (e.g. .storage/*) stay accessible. Re-applied on every
-          # rebuild/boot; the default (d:) entry covers newly-created files, and
-          # the explicit m: entry restores the mask a chmod 0700 zeroes out.
-          "A+ ${haConfigDir} - - - - u:serenity:rwX,m::rwx,d:u:serenity:rwX,d:m::rwx"
-        ];
 
         services.home-assistant = {
           enable = true;
@@ -161,7 +174,6 @@
             mushroom
             mini-graph-card # graphs like the reference image
             bubble-card
-            # used by the "Glow" dashboard (card_mod styling comes from uix)
             button-card
             layout-card
             auto-entities
@@ -170,8 +182,7 @@
             vacuum-card
             clock-weather-card
             navbar-card
-            kiosk-mode # Glow and Home hide the HA header (escape hatch: ?disable_km)
-          ] ++ [
+            kiosk-mode # Home hide the HA header (escape hatch: ?disable_km)
             m3-cards # the "Home" dashboard
           ];
 
@@ -211,47 +222,11 @@
 
             # Themes used per-view by the YAML dashboards below.
             frontend.themes = {
-              glow = {
-                # warm night: charcoal glass, amber accent; light colours carry the rest
-                primary-color = "#f5a524";
-                accent-color = "#f5a524";
-                primary-background-color = "#121014";
-                secondary-background-color = "#1b181f";
-                lovelace-background = "radial-gradient(1200px 600px at 10% -10%, #3a2a1a 0%, transparent 60%), radial-gradient(900px 600px at 110% 10%, #1d2340 0%, transparent 55%), #121014";
-                card-background-color = "rgba(30, 27, 34, 0.72)";
-                ha-card-background = "rgba(30, 27, 34, 0.72)";
-                ha-card-border-radius = "24px";
-                ha-card-border-width = "0px";
-                ha-card-box-shadow = "0 8px 30px rgba(0,0,0,0.35)";
-                primary-text-color = "#f4efe9";
-                secondary-text-color = "#a39b93";
-                disabled-text-color = "#5f5a55";
-                divider-color = "rgba(255,255,255,0.06)";
-                state-icon-color = "#a39b93";
-                app-header-background-color = "transparent";
-                app-header-text-color = "#f4efe9";
-                bubble-main-background-color = "rgba(44, 40, 50, 0.85)";
-                bubble-secondary-background-color = "rgba(60, 55, 68, 0.9)";
-                bubble-pop-up-background-color = "rgba(22, 20, 26, 0.92)";
-                bubble-accent-color = "#f5a524";
-                bubble-border-radius = "22px";
-                bubble-button-border-radius = "18px";
-                bubble-icon-background-color = "rgba(255,255,255,0.06)";
-                mush-chip-background = "rgba(44, 40, 50, 0.85)";
-                mush-chip-border-width = "0px";
-              };
             };
 
             # YAML dashboards; the files live in /var/lib/hass/dashboards/ and are
             # edited in place (refresh the browser to pick up changes, no restart).
             lovelace.dashboards = {
-              dashboard-glow = {
-                mode = "yaml";
-                filename = "dashboards/glow.yaml";
-                title = "Glow";
-                icon = "mdi:lightbulb-night";
-                show_in_sidebar = true;
-              };
               dashboard-home = {
                 mode = "yaml";
                 filename = "dashboards/home.yaml";

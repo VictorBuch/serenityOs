@@ -26,11 +26,13 @@ let
     #
     # Usage: davinci-convert [file ...]
     #   With no arguments it processes everything in the queue directory.
+    #   DAVINCI_CONVERT_OUT=dir   write results there instead of the default
+    #   DAVINCI_CONVERT_NOTIFY=0  no desktop notifications (for scripted use)
 
     set -o pipefail
 
     media_in="${convertDir}"
-    media_out="${convertedDir}"
+    media_out="''${DAVINCI_CONVERT_OUT:-${convertedDir}}"
 
     PROGRESS_DIR="${progressDir}"
     PROGRESS_FILE="$PROGRESS_DIR/progress.json"
@@ -46,8 +48,8 @@ let
     }
     trap cleanup EXIT
 
-    notify_success () { "$notify_send" -i video-x-generic "$1" "$2"; }
-    notify_error   () { "$notify_send" -u critical -i dialog-error "$1" "$2"; }
+    notify_success () { [ "''${DAVINCI_CONVERT_NOTIFY:-1}" = 0 ] || "$notify_send" -i video-x-generic "$1" "$2"; }
+    notify_error   () { [ "''${DAVINCI_CONVERT_NOTIFY:-1}" = 0 ] || "$notify_send" -u critical -i dialog-error "$1" "$2"; }
 
     # Video codecs DaVinci Resolve Studio decodes natively on Linux.
     # Anything else (AV1, VP8/VP9, ...) gets transcoded to DNxHR.
@@ -268,7 +270,7 @@ let
 
       err_log="$(mktemp)"
       "$ffmpeg" -hide_banner -nostdin -y -i "$current_file" \
-        -map 0:V? "''${amaps[@]}" -map_metadata 0 -dn -sn \
+        -map 0:V? "''${amaps[@]}" -map_metadata 0 -movflags use_metadata_tags -dn -sn \
         "''${vargs[@]}" "''${aargs[@]}" \
         -progress pipe:1 \
         "$output_file" 2>"$err_log" | write_progress

@@ -72,24 +72,6 @@ in
     # Enable automatic login for the user.
     getty.autologinUser = username;
 
-    # Enable the OpenSSH daemon.
-    openssh = {
-      enable = true;
-      settings = {
-        PasswordAuthentication = false;
-        PermitRootLogin = "no";
-        KbdInteractiveAuthentication = false;
-        PubkeyAuthentication = true;
-        AuthenticationMethods = "publickey";
-      };
-    };
-
-    # SSH protection
-    fail2ban = {
-      enable = true;
-      bantime = "8h";
-    };
-
     # Load nvidia driver for Xorg and Wayland
     xserver.videoDrivers = [ "nvidia" ];
   };
@@ -254,16 +236,7 @@ in
     oci-containers.backend = "docker";
   };
 
-  nix.settings.trusted-users = [ username ];
-
-  # FIDO2 SSH authorized keys -- one per YubiKey
-  users.users."${username}" = {
-    extraGroups = [ "docker" ];
-    openssh.authorizedKeys.keys = [
-      "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAINIkyb8ktnpdCcN3S2k6gkSGqtoMeAATgUaF3mET/FP7AAAABHNzaDo= jayne@yubikey-5c-nano"
-      "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIJvUM1QnLCbxff2rLeHmJ/uwOPwSYpxoxoh644OaMK6CAAAABHNzaDo= inara@yubikey-5c-nano"
-    ];
-  };
+  users.users."${username}".extraGroups = [ "docker" ];
 
   # List packages installed in system profile. To search, run:
   # $ nix search wget

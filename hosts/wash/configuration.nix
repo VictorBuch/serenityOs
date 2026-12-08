@@ -75,32 +75,6 @@ in
   # Key-only SSH box with no console password — wheel must sudo without one
   security.sudo.wheelNeedsPassword = false;
 
-  nix.settings.trusted-users = [ username ];
-
-  # FIDO2 SSH authorized keys -- one per YubiKey (same as mal)
-  users.users."${username}".openssh.authorizedKeys.keys = [
-    "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAINIkyb8ktnpdCcN3S2k6gkSGqtoMeAATgUaF3mET/FP7AAAABHNzaDo= jayne@yubikey-5c-nano"
-    "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIJvUM1QnLCbxff2rLeHmJ/uwOPwSYpxoxoh644OaMK6CAAAABHNzaDo= inara@yubikey-5c-nano"
-  ];
-
-  services = {
-    openssh = {
-      enable = true;
-      settings = {
-        PasswordAuthentication = false;
-        PermitRootLogin = "no";
-        KbdInteractiveAuthentication = false;
-        PubkeyAuthentication = true;
-        AuthenticationMethods = "publickey";
-      };
-    };
-
-    fail2ban = {
-      enable = true;
-      bantime = "8h";
-    };
-  };
-
   # Sops configuration — wash only gets secrets/vps.yaml, not the homelab vault
   sops = {
     defaultSopsFile = ../../secrets/vps.yaml;
@@ -294,7 +268,7 @@ in
 
   # CrowdSec on the public edge: sshd bruteforce + HTTP scanning/CVE probing,
   # enforced in the kernel by the firewall bouncer (iptables+ipset — nftables
-  # is off on this host). fail2ban above still covers sshd independently.
+  # is off on this host). fail2ban (server aspect) still covers sshd independently.
   services.crowdsec = {
     enable = true;
     autoUpdateService = true;

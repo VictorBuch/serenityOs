@@ -140,6 +140,7 @@ let
         "sesh"
         "tmux"
         "user"
+        "server"
         "homelab"
         "homelab-facts"
       ];
@@ -152,6 +153,7 @@ let
       name = "wash";
       features = shell ++ [
         "user"
+        "server"
         "homelab-facts"
       ];
       extraModules = [

@@ -61,6 +61,23 @@ in
       "drop this attr and let musnix.rtirq.enable use the nixpkgs package"
       (final.callPackage "${inputs.musnix}/pkgs/os-specific/linux/rtirq" { });
 
+  # nixpkgs ships build 12774; Qwen4 (pre-tokenizer 'qwen4') needs b12969+.
+  llama-cpp-vulkan =
+    expiring.onBump prev.llama-cpp-vulkan "1.1.0"
+      "nixpkgs bumped llama.cpp -- drop this pin if it loads Qwen4"
+      (
+        prev.llama-cpp-vulkan.overrideAttrs {
+          version = "b13070";
+          src = final.fetchFromGitHub {
+            owner = "ggml-org";
+            repo = "llama.cpp";
+            tag = "b13070";
+            hash = "sha256-7bCyLsCzhf4wyp78W5wAL+xmiuV7mNj5Z35MSMs68CE=";
+          };
+          npmDepsHash = "sha256-ogXf1Ay3TnCLbkMcXVHdZhxL3PzJdlMT+RyXpcy/Qrw=";
+        }
+      );
+
   # === Audio wine tracks (see modules/apps/audio/reaper.nix, apps.audio.reaper.wineTrack) ===
   #
   # "pinned" track. Wine 9.20 stagingFull from the nixpkgs-wine920 input. This is the

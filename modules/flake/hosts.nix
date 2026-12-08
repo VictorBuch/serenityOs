@@ -85,6 +85,7 @@ let
         "common"
         "devenv-init"
         "docker"
+        "llama-cpp"
         "android-studio"
         "vscode"
         "zed"

@@ -214,7 +214,7 @@
           };
           bazarr = {
             enable = true;
-            listenPort = records.bazarr.port;
+            settings.general.port = records.bazarr.port;
             package = pkgs.bazarr;
             openFirewall = true;
             user = "${user.userName}";

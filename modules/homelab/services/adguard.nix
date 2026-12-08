@@ -64,9 +64,8 @@
         # Configure AdGuard Home to use Unbound
         services.adguardhome = {
           enable = true;
-          host = "0.0.0.0";
-          inherit (hl.records.adguard) port;
           settings = {
+            http.address = "0.0.0.0:${toString hl.records.adguard.port}";
             dns = {
               bind_hosts = [ "0.0.0.0" ];
               port = 53;

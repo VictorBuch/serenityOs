@@ -155,11 +155,6 @@ let
             ];
             note = "noctalia's template writes palette/background/foreground/cursor/selection only.";
           };
-          kitty = {
-            colors = "noctalia";
-            noctaliaTemplates = [ "kitty" ];
-            stylixTargets = [ "kitty" ];
-          };
           btop = {
             colors = "noctalia";
             noctaliaTemplates = [ "btop" ];

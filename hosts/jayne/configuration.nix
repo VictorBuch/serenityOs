@@ -81,7 +81,11 @@ in
   # Flake HM modules that define options our modules use. noctalia is not
   # here: home-manager ships its own programs.noctalia module, and importing
   # the flake's as well makes the option collide.
-  home-manager.sharedModules = [ inputs.zen-browser.homeModules.default ];
+  home-manager.sharedModules = [
+    inputs.zen-browser.homeModules.default
+    # MIME type and thumbnailers ship with the edit360 package (environment.systemPackages above)
+    { xdg.mimeApps.defaultApplications."video/x-insta360-insv" = [ "edit360.desktop" ]; }
+  ];
 
   # Jayne-specific boot configuration
   boot = {

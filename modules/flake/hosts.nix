@@ -90,7 +90,6 @@ let
         "vscode"
         "zed"
         "ghostty"
-        "kitty"
         "neovim"
         "tmux"
         "bottles"

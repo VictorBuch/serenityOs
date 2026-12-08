@@ -50,10 +50,17 @@ let
       }
     );
 
+  shell = [
+    "fzf"
+    "git"
+    "nushell"
+    "starship"
+  ];
+
   hosts = [
     {
       name = "jayne";
-      features = [
+      features = shell ++ [
         "yubikey"
         "audacity"
         "decent-sampler"
@@ -66,15 +73,10 @@ let
         "vlc"
         "yabridge"
         "zen"
-        "fzf"
-        "git"
         "herdr"
         "jujutsu"
-        "notes"
-        "nushell"
         "opencode"
         "sesh"
-        "starship"
         "zsh"
         "discord"
         "slack"
@@ -98,7 +100,9 @@ let
         "minecraft"
         "ps2"
         "ps3"
+        "xbox360"
         "retroarch"
+        "es-de"
         "steam"
         "sunshine"
         "wine"
@@ -111,14 +115,15 @@ let
         "handbrake"
         "lazyvim"
         "calibre"
-        "figma"
         "obsidian"
         "stylix"
         "cli-tools"
         "handy"
         "localsend"
+        "luciole"
         "syncthing"
         "system-tools"
+        "activitywatch"
         "sddm"
         "mango"
         "gnome"
@@ -134,13 +139,9 @@ let
     }
     {
       name = "mal";
-      features = [
+      features = shell ++ [
         "yubikey"
-        "fzf"
-        "git"
-        "nushell"
         "sesh"
-        "starship"
         "tmux"
         "user"
         "homelab"
@@ -149,16 +150,11 @@ let
       extraModules = [
         inputs.wannashare.nixosModules.default
         inputs.sparkyfitness.nixosModules.sparkyfitness
-        inputs.tv-learn.nixosModules.tv-learn
       ];
     }
     {
       name = "wash";
-      features = [
-        "fzf"
-        "git"
-        "nushell"
-        "starship"
+      features = shell ++ [
         "user"
         "homelab-facts"
       ];
@@ -168,16 +164,11 @@ let
     }
     {
       name = "inara";
-      features = [
+      features = shell ++ [
         "yubikey"
-        "fzf"
-        "git"
         "jujutsu"
-        "notes"
-        "nushell"
         "opencode"
         "sesh"
-        "starship"
         "discord"
         "signal"
         "slack"
@@ -191,7 +182,6 @@ let
         "tmux"
         "ffmpeg"
         "lazyvim"
-        "logseq"
         "obsidian"
         "cli-tools"
         "localsend"

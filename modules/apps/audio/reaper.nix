@@ -417,7 +417,7 @@
           export DXVK_STATE_CACHE_PATH="$HOME/.cache/dxvk"
         ''}
 
-        export LD_LIBRARY_PATH="${reaperExtensionLibs}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+        export LD_LIBRARY_PATH="${config.services.pipewire.package.jack}/lib:${reaperExtensionLibs}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
         export YABRIDGE_DEBUG_LEVEL="''${YABRIDGE_DEBUG_LEVEL:-0}"
 
@@ -530,9 +530,6 @@
             ];
           }
         ];
-
-        # Enable JACK audio emulation via PipeWire
-        services.pipewire.jack.enable = true;
 
         boot.kernelModules = lib.optionals (cfg.wineTrack == "modern") [ "ntsync" ];
         services.udev.extraRules = lib.optionalString (cfg.wineTrack == "modern") ''

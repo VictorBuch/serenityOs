@@ -132,6 +132,7 @@ in
     fileManager = lib.mkOption {
       type = lib.types.enum [
         "dolphin"
+        "luciole"
         "nautilus"
       ];
       default = "dolphin";
@@ -200,7 +201,6 @@ in
         alsa.enable = true;
         alsa.support32Bit = true;
         pulse.enable = true;
-        jack.enable = true;
       };
     };
 

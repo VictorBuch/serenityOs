@@ -68,9 +68,8 @@
     in
 
     {
-      options.homelab.invoice-ninja.enable = lib.mkEnableOption "Enables the Invoice Ninja invoicing application";
 
-      config = lib.mkIf config.homelab.invoice-ninja.enable {
+      config = {
         homelab.records.invoice-ninja = {
           subdomain = "invoice";
           port = 8380;
@@ -227,6 +226,7 @@
         # --- Invoice Ninja App (PHP-FPM) ---
         virtualisation.oci-containers.containers.invoiceninja = {
           image = "invoiceninja/invoiceninja-debian:latest";
+          pull = "always";
           volumes = [
             "${stateDir}/public:/var/www/html/public"
             "${stateDir}/storage:/var/www/html/storage"

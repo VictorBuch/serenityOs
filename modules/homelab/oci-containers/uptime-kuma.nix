@@ -15,9 +15,8 @@
     in
 
     {
-      options.homelab.uptime-kuma.enable = lib.mkEnableOption "Enables the monitoring service uptime kuma";
 
-      config = lib.mkIf config.homelab.uptime-kuma.enable {
+      config = {
         homelab.records.uptime-kuma = {
           subdomain = "status";
           port = 3001;
@@ -35,6 +34,7 @@
 
         virtualisation.oci-containers.containers.uptime-kuma = {
           image = "louislam/uptime-kuma:latest";
+          pull = "always";
           ports = [ "${toString config.homelab.records.uptime-kuma.port}:3001" ];
           volumes = [
             "/home/${user.userName}/uptime-kuma:/app/data/"

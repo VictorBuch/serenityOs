@@ -48,7 +48,7 @@ let
         libxkbcommon
         libGL
         vulkan-loader
-        dbus
+        (lib.getLib dbus)
         fontconfig
         (lib.getLib libva)
         libx11
@@ -73,4 +73,4 @@ let
       };
     };
 in
-lib.mapAttrs mkCraftApp (lib.importJSON ./sources.json)
+lib.mapAttrs mkCraftApp (removeAttrs (lib.importJSON ./sources.json) [ "figcraft-server" ])

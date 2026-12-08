@@ -15,7 +15,6 @@
 
     {
       options.homelab.qbittorrent-vpn = {
-        enable = lib.mkEnableOption "qBittorrent behind PIA WireGuard via pia-tun";
 
         qui.enable = lib.mkEnableOption "Enable qui modern web UI for qBittorrent";
 
@@ -25,12 +24,14 @@
           type = lib.types.str;
           # Two regions so one briefly vanishing from PIA's server list (as
           # de_berlin did on 2026-09-27) doesn't leave nothing to connect to.
+          # Hosts using mousehole should pin a single region: a region on a
+          # different ASN breaks an ASN-locked MAM session.
           default = "de_berlin,de-frankfurt";
           description = "PIA locations (comma-separated, port-forward capable regions only)";
         };
       };
 
-      config = lib.mkIf cfg.enable (
+      config = (
         lib.mkMerge [
           {
             # Host port 8081 is mapped to pia-tun's container:8080.
@@ -188,6 +189,7 @@
             virtualisation.oci-containers.containers.qui = {
               # No semver tags published yet, only `latest`. Pin to digest once stable.
               image = "ghcr.io/autobrr/qui:latest";
+              pull = "always";
               autoStart = true;
               dependsOn = [ "qbittorrent" ];
 
@@ -249,11 +251,27 @@
               };
             };
 
+            sops.secrets."mam/MOUSEHOLE_AUTH_PASSWORD" = {
+              owner = "root";
+              group = "root";
+            };
+
+            sops.templates."mousehole-env" = {
+              content = ''
+                MOUSEHOLE_AUTH_PASSWORD=${config.sops.placeholder."mam/MOUSEHOLE_AUTH_PASSWORD"}
+              '';
+              owner = "root";
+              group = "root";
+              mode = "0400";
+            };
+
             # mousehole runs inside pia-tun's netns so it sees the PIA exit IP/ASN.
             # Cookie is set via mousehole's own web UI on first boot (not via sops);
             # state persists in /var/lib/mousehole across restarts.
             virtualisation.oci-containers.containers.mousehole = {
-              image = "tmmrtn/mousehole:latest";
+              # Pinned: :latest jumped to 0.6.0 (2026-12-01), which requires auth env vars;
+              # an unannounced bump like that crash-looped the service.
+              image = "tmmrtn/mousehole:0.6.0";
               autoStart = true;
               dependsOn = [ "pia-tun" ];
 
@@ -263,7 +281,13 @@
 
               environment = {
                 TZ = "Europe/Copenhagen";
+                MOUSEHOLE_ALLOWED_HOSTS = "${records.mousehole.subdomain}.${records.mousehole.domain}";
+                MOUSEHOLE_ALLOWED_ORIGINS = records.mousehole.url;
               };
+
+              environmentFiles = [
+                config.sops.templates."mousehole-env".path
+              ];
 
               extraOptions = [
                 "--network=container:pia-tun"
@@ -278,6 +302,32 @@
               partOf = [ "docker-pia-tun.service" ];
               # Come back with pia-tun (see docker-qbittorrent's upheldBy).
               upheldBy = [ "docker-pia-tun.service" ];
+            };
+
+            # mousehole only logs its failures; check the latest outcome and alert via
+            # ntfy-job@ (topic mal-jobs). It failed silently for 5 weeks in Oct-Nov 2026.
+            systemd.services.mousehole-check = {
+              description = "Check that mousehole can update the MAM seedbox IP";
+              onFailure = [ "ntfy-job@%n.service" ];
+              serviceConfig.Type = "oneshot";
+              script = ''
+                last=$(${pkgs.systemd}/bin/journalctl -u docker-mousehole.service -o cat -n 500 --no-pager \
+                  | ${pkgs.gnugrep}/bin/grep -E '^(IP address updated with MAM|Failed to update IP address with MAM)' \
+                  | ${pkgs.coreutils}/bin/tail -n 1)
+                echo "latest mousehole result: ''${last:-<none>}"
+                case "$last" in
+                  "Failed to update IP address with MAM"*)
+                    echo "Set a new MAM session cookie in the Mousehole web UI (session must be ASN-locked to the PIA exit ASN, with dynamic seedbox enabled)."
+                    exit 1 ;;
+                esac
+              '';
+            };
+            systemd.timers.mousehole-check = {
+              wantedBy = [ "timers.target" ];
+              timerConfig = {
+                OnCalendar = "*-*-* 00/6:30";
+                Persistent = true;
+              };
             };
           })
         ]

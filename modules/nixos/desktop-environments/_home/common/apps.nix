@@ -128,6 +128,10 @@ in
       command = "steam";
       windowIds = [ "steam" ];
     };
+    luciole = {
+      command = "luciole";
+      windowIds = [ "dev.noctalia.luciole" ];
+    };
     nautilus = {
       command = "nautilus";
       windowIds = [ "org.gnome.Nautilus" ];

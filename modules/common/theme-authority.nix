@@ -185,6 +185,11 @@ let
             noctaliaTemplates = [ "kcolorscheme" ];
             note = "Merged into ~/.config/kdeglobals, which Dolphin reads. stylix has no kcolorscheme target.";
           };
+          luciole = {
+            colors = "noctalia";
+            noctaliaTemplates = [ "luciole" ];
+            note = "Rendered into ~/.config/luciole/colors.toml, which luciole reloads live. stylix has no luciole target.";
+          };
 
           noctalia = {
             colors = "app";

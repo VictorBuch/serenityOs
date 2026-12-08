@@ -54,30 +54,7 @@ in
   # Enable all maintenance features
   # (GC with 10-day retention, auto-upgrade with lockfile commits, store optimization, boot cleanup)
 
-  # Set your time zone.
-  time.timeZone = "Europe/Copenhagen";
-
-  # Select internationalisation properties.
-  i18n.defaultLocale = "en_DK.UTF-8";
-
-  i18n.extraLocaleSettings = {
-    LC_ADDRESS = "da_DK.UTF-8";
-    LC_IDENTIFICATION = "da_DK.UTF-8";
-    LC_MEASUREMENT = "da_DK.UTF-8";
-    LC_MONETARY = "da_DK.UTF-8";
-    LC_NAME = "da_DK.UTF-8";
-    LC_NUMERIC = "da_DK.UTF-8";
-    LC_PAPER = "da_DK.UTF-8";
-    LC_TELEPHONE = "da_DK.UTF-8";
-    LC_TIME = "da_DK.UTF-8";
-  };
-
-  # Configure console keymap
-  console.keyMap = "dk-latin1";
   programs = {
-    # Enable zsh shell
-    zsh.enable = true;
-
     # Enable binaries to work
     nix-ld.enable = true;
     nix-ld.libraries = with pkgs; [
@@ -119,9 +96,6 @@ in
 
   # Sops configuration
   sops = {
-    defaultSopsFile = ../../secrets/secrets.yaml;
-    defaultSopsFormat = "yaml";
-
     age.keyFile = "/home/${username}/.config/sops/age/keys.txt";
 
     # Every consumer of these reads them either through a sops template
@@ -157,11 +131,6 @@ in
         group = "root";
       };
       "radarr_api_key" = {
-        mode = "0400";
-        owner = "root";
-        group = "root";
-      };
-      "mam/session_cookie" = {
         mode = "0400";
         owner = "root";
         group = "root";
@@ -300,6 +269,7 @@ in
   # $ nix search wget
   environment.systemPackages = with pkgs; [
     docker-compose
+    herdr-core
     neovim
     fzf
     lazygit
@@ -317,10 +287,7 @@ in
   ];
 
   homelab = {
-
-    # Networking and Auth
     tailscale = {
-      enable = true;
       advertiseExitNode = true;
       useRoutingFeatures = "both"; # Act as both client and server
       enableSsh = true; # Allow SSH via Tailscale
@@ -328,78 +295,29 @@ in
         "--advertise-routes=192.168.0.0/24" # Share your local network
       ];
     };
-    # Pangolin site connector (tunnel to wash)
-    newt.enable = true;
-    caddy.enable = true;
-    adguard.enable = true;
-    pocket-id = {
-      enable = true;
-    };
 
-    # Smart home
-    hyperhdr.enable = true;
-    music-assistant.enable = true;
-    home-assistant.enable = true;
-
-    # Monitor and Dashboards
-    dashboard = {
-      glance.enable = true;
-    };
-    uptime-kuma.enable = true;
-    wallos.enable = true;
-
-    # Media
-    fileflows.enable = true;
-    streaming.enable = true;
-    calibre-web.enable = true;
-    bookorbit.enable = true;
-    chaptarr.enable = true;
-    romm.enable = true;
-    immich.enable = true;
     qbittorrent-vpn = {
-      enable = true;
       qui.enable = true;
       mousehole.enable = true;
+      # MAM session is ASN-locked; de-frankfurt exits are all AS206092. A second
+      # region from another provider would invalidate the session on failover.
+      pia.locations = "de-frankfurt";
     };
 
-    # NAS: copyparty serves /mnt/pool/files at files.<domain> with its own
-    # accounts and share links; Syncthing keeps subfolders of it two-way
-    # synced with the desktops, which is the part copyparty cannot do.
-    copyparty.enable = true;
-
-    # SMB on top of the same trees, for mounting the pool as a network drive
-    # in Dolphin/Finder. LAN and Tailscale only -- never through the tunnel.
-    samba.enable = true;
+    # Syncthing keeps subfolders of copyparty's /mnt/pool/files two-way synced
+    # with the desktops, which is the part copyparty cannot do.
     filesync = {
-      enable = true;
-      folders = [ "projects" ];
+      folders = [
+        "projects"
+        "retroarch-saves"
+        "retroarch-states"
+      ];
       devices = {
         jayne = "EH24C44-KUKHML6-JGORFNR-M332DXJ-MTFC4HL-PIMYZ5J-JU2Q6ZJ-RBMEOQN";
+        oppo = "U6B5MIK-II2HTOE-LQYEV22-CAO7RIG-LNVLP2I-QNIWALF-OV53PR7-TAGAMQH";
       };
     };
 
-    # Utils
-    # homelab.mam-dynamic-seedbox.enable = true;
-    it-tools.enable = true;
-    ntfy-sh.enable = true;
-
-    # Other
-    crafty.enable = true;
-    mealie.enable = true;
-    lute.enable = true;
-    sparkyfitness.enable = true;
-    tv-learn.enable = true;
-    trek.enable = true;
-
-    # Development
-    gitea.enable = true;
-
-    # Document Management
-    paperless.enable = true;
-    reactive-resume.enable = true;
-    invoice-ninja.enable = true;
-
-    # Sharing
     wannashare = {
       enable = true;
       environmentFile = config.sops.templates."wannashare-env".path;
@@ -408,10 +326,6 @@ in
     # Service Records for services whose modules come from other flakes and
     # know nothing about records.nix.
     records = {
-      tv-learn = lib.mkIf config.homelab.tv-learn.enable {
-        subdomain = "learn";
-        inherit (config.homelab.tv-learn) port;
-      };
       wannashare-db = lib.mkIf config.homelab.wannashare.enable {
         subdomain = "db-wannashare";
         domain = config.homelab.smoothlessDomain;
@@ -422,11 +336,6 @@ in
       wannashare = lib.mkIf config.homelab.wannashare.enable {
         domain = config.homelab.smoothlessDomain;
         port = 3005;
-        exposure = "public";
-      };
-      suboptimal = {
-        domain = config.homelab.smoothlessDomain;
-        port = 3232;
         exposure = "public";
       };
     };

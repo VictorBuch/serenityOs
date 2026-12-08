@@ -16,9 +16,8 @@
       network = "bookorbit-net";
     in
     {
-      options.homelab.bookorbit.enable = lib.mkEnableOption "BookOrbit ebook library";
 
-      config = lib.mkIf cfg.enable {
+      config = {
         homelab.records.bookorbit = {
           subdomain = "books";
           port = 3060;
@@ -92,6 +91,7 @@
 
         virtualisation.oci-containers.containers.bookorbit = {
           image = "ghcr.io/bookorbit/bookorbit:latest";
+          pull = "always";
           autoStart = true;
           dependsOn = [ "bookorbit-db" ];
           ports = [ "${toString hl.records.bookorbit.port}:3000" ];

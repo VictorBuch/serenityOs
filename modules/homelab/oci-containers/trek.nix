@@ -15,11 +15,8 @@
     in
 
     {
-      options.homelab.trek = {
-        enable = lib.mkEnableOption "Enables TREK travel planner";
-      };
 
-      config = lib.mkIf cfg.enable {
+      config = {
         homelab.records.trek = {
           subdomain = "travel";
           port = 3070;
@@ -65,6 +62,7 @@
 
         virtualisation.oci-containers.containers.trek = {
           image = "mauriceboe/trek:latest";
+          pull = "always";
           autoStart = true;
 
           ports = [ "${toString records.trek.port}:3000" ];

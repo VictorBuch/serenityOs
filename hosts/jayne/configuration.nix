@@ -26,25 +26,16 @@ in
     networkmanager.plugins = with pkgs; [
       networkmanager-openvpn
     ];
+    # Lets containers (e.g. imgproxy) reach dev servers via host.docker.internal.
+    firewall.interfaces."br-+".allowedTCPPortRanges = [
+      {
+        from = 3000;
+        to = 3010;
+      }
+    ];
   };
 
   user.userName = username;
-
-  time.timeZone = "Europe/Copenhagen";
-  i18n.defaultLocale = "en_DK.UTF-8";
-  i18n.extraLocaleSettings = {
-    LC_ADDRESS = "da_DK.UTF-8";
-    LC_IDENTIFICATION = "da_DK.UTF-8";
-    LC_MEASUREMENT = "da_DK.UTF-8";
-    LC_MONETARY = "da_DK.UTF-8";
-    LC_NAME = "da_DK.UTF-8";
-    LC_NUMERIC = "da_DK.UTF-8";
-    LC_PAPER = "da_DK.UTF-8";
-    LC_TELEPHONE = "da_DK.UTF-8";
-    LC_TIME = "da_DK.UTF-8";
-  };
-
-  console.keyMap = "dk-latin1";
 
   environment = {
 
@@ -96,8 +87,6 @@ in
   systemd.services.nscd.environment.NSNCD_WORKER_COUNT = "64";
 
   programs = {
-
-    zsh.enable = true;
 
     # Binary compatibility for unpackaged programs
     nix-ld.enable = true;
@@ -176,6 +165,7 @@ in
     };
     session = {
       makeDefault = false;
+      fileManager = "luciole";
       outputs = [
         {
           name = "DP-2";
@@ -203,8 +193,6 @@ in
   apps.audio.reaper.wineTrack = "modern";
 
   sops = {
-    defaultSopsFile = ../../secrets/secrets.yaml;
-    defaultSopsFormat = "yaml";
     age.keyFile = "/home/jayne/.config/sops/age/keys.txt";
     secrets.github-token = { };
     templates."nix-access-tokens" = {

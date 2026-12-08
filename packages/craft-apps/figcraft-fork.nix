@@ -20,16 +20,16 @@
 }:
 rustPlatform.buildRustPackage {
   pname = "figcraft";
-  version = "0.19.0-joined";
+  version = "0.20.0-joined";
 
   src = fetchFromGitHub {
     owner = "VictorBuch";
     repo = "figcraft";
-    rev = "bc4cbf642c10b342c2eae2b4da10d4272bfaf7a0";
-    hash = "sha256-GxMBUZYzQ2crCWA09tNf/TOSivO5kfb1XWdEnlN0IJQ=";
+    rev = "b1be1a09bea7e5cf47cdbf41630e9c83552ec4ce";
+    hash = "sha256-DepZad6c08W7OpPkAfoGTgYrhQartrzj1Ft4KMq2Gbk=";
   };
 
-  cargoHash = "sha256-yFTb7j6Lux8jXE2ZEDvYqT3TmeIIUdoix9h+4l9Wbew=";
+  cargoHash = "sha256-zDigj1Pe3GQnI+7u1H+XWMEA8bAw45cABv4jpVUJe+I=";
 
   postPatch = ''
     sed -i -E '/^(egui_demo_lib|egui_inspection|egui_kittest|egui_system_font_provider) = /d' Cargo.toml

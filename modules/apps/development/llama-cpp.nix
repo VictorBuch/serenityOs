@@ -17,6 +17,35 @@ in
     };
 
   flake.modules.homeManager.llama-cpp = {
+    programs.opencode.settings.agents.qwen = {
+      mode = "primary";
+      model = "llama-cpp/local";
+      description = "Local Qwen4 via llama.cpp with a small prompt and core tools only";
+      system = "You are a concise coding assistant working in the user's repository. Use the tools to read and edit files and run commands. Keep answers short.";
+      permissions =
+        map
+          (action: {
+            inherit action;
+            resource = "*";
+            effect = "deny";
+          })
+          [
+            "execute"
+            "subagent"
+            "question"
+            "generate_image"
+            "generate_video"
+            "websearch"
+            "webfetch"
+            "skill"
+            "automation_*"
+            "opencode_*"
+            "gitea_*"
+            "nixos_*"
+            "dart_*"
+          ];
+    };
+
     programs.opencode.settings.provider.llama-cpp = {
       npm = "@ai-sdk/openai-compatible";
       name = "llama.cpp (local)";

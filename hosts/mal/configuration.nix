@@ -47,8 +47,6 @@ in
     ];
 
     hostName = "mal";
-
-    firewall.trustedInterfaces = [ "docker0" ];
   }; # Define your hostname.
 
   # Enable all maintenance features
@@ -213,35 +211,11 @@ in
     requires = [ "nvidia-persistenced.service" ];
   };
 
-  virtualisation = {
-
-    docker = {
-      enable = true;
-      daemon.settings = {
-        features = {
-          cdi = true;
-        };
-      };
-      autoPrune = {
-        enable = true;
-        dates = "weekly";
-        flags = [ "--all" ];
-        allVolumes.enable = true;
-      };
-      rootless = {
-        enable = true;
-        setSocketVariable = true;
-      };
-    };
-    oci-containers.backend = "docker";
-  };
-
-  users.users."${username}".extraGroups = [ "docker" ];
+  virtualisation.docker.daemon.settings.features.cdi = true;
 
   # List packages installed in system profile. To search, run:
   # $ nix search wget
   environment.systemPackages = with pkgs; [
-    docker-compose
     herdr-core
     neovim
     fzf

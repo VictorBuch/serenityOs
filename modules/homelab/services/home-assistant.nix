@@ -13,6 +13,20 @@
       cfg = config.homelab.home-assistant;
       haConfigDir = config.services.home-assistant.configDir;
 
+      # m3-cards (github.com/j0sp0r/m3-cards) is not in nixpkgs; one prebuilt JS bundle
+      # holding all the cards, used by the "Home" dashboard.
+      m3-cards = pkgs.stdenvNoCC.mkDerivation rec {
+        pname = "m3-cards";
+        version = "2.16.0";
+        src = pkgs.fetchurl {
+          url = "https://github.com/j0sp0r/m3-cards/releases/download/v${version}/m3-cards.js";
+          sha256 = "16filv8g3kaslvr3nmjyydqcph7zfi26pnsgia7w6lgm8ll18p5b";
+        };
+        dontUnpack = true;
+        installPhase = "install -Dm644 $src $out/m3-cards.js";
+        passthru.entrypoint = "m3-cards.js";
+      };
+
       # Idempotent repair of serenity's ACL on the HA state dir. Something (still
       # unidentified — not found in HA core or its python deps) chmods the dir
       # back to 0700, which zeroes the ACL mask and nullifies serenity's entry.
@@ -154,7 +168,7 @@
             mushroom
             mini-graph-card # graphs like the reference image
             bubble-card
-            # used by the "Glow" and "Control Room" dashboards (card_mod styling comes from uix)
+            # used by the "Glow" dashboard (card_mod styling comes from uix)
             button-card
             layout-card
             auto-entities
@@ -163,7 +177,9 @@
             vacuum-card
             clock-weather-card
             navbar-card
-            kiosk-mode # Glow hides the HA header (escape hatch: ?disable_km)
+            kiosk-mode # Glow and Home hide the HA header (escape hatch: ?disable_km)
+          ] ++ [
+            m3-cards # the "Home" dashboard
           ];
 
           config = {
@@ -231,27 +247,6 @@
                 mush-chip-background = "rgba(44, 40, 50, 0.85)";
                 mush-chip-border-width = "0px";
               };
-              control-room = {
-                # blueprint: deep navy, cyan grid lines, neon state colours
-                primary-color = "#38d6ff";
-                accent-color = "#38d6ff";
-                primary-background-color = "#070d1a";
-                secondary-background-color = "#0d1729";
-                lovelace-background = "linear-gradient(rgba(56,214,255,0.045) 1px, transparent 1px) 0 0 / 32px 32px, linear-gradient(90deg, rgba(56,214,255,0.045) 1px, transparent 1px) 0 0 / 32px 32px, radial-gradient(1400px 800px at 50% -20%, #12305a 0%, #070d1a 65%)";
-                card-background-color = "rgba(12, 22, 40, 0.82)";
-                ha-card-background = "rgba(12, 22, 40, 0.82)";
-                ha-card-border-radius = "14px";
-                ha-card-border-width = "1px";
-                ha-card-border-color = "rgba(56, 214, 255, 0.14)";
-                ha-card-box-shadow = "none";
-                primary-text-color = "#e3f2ff";
-                secondary-text-color = "#7f98b8";
-                disabled-text-color = "#3d5170";
-                divider-color = "rgba(56,214,255,0.10)";
-                state-icon-color = "#7f98b8";
-                app-header-background-color = "#070d1a";
-                app-header-text-color = "#e3f2ff";
-              };
             };
 
             # YAML dashboards; the files live in /var/lib/hass/dashboards/ and are
@@ -264,11 +259,11 @@
                 icon = "mdi:lightbulb-night";
                 show_in_sidebar = true;
               };
-              dashboard-control = {
+              dashboard-home = {
                 mode = "yaml";
-                filename = "dashboards/control-room.yaml";
-                title = "Control Room";
-                icon = "mdi:floor-plan";
+                filename = "dashboards/home.yaml";
+                title = "Our Home";
+                icon = "mdi:home-heart";
                 show_in_sidebar = true;
               };
             };

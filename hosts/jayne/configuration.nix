@@ -55,24 +55,9 @@ in
     '';
   };
 
-  hardware.bluetooth = {
-    enable = true;
-    powerOnBoot = true;
-  };
-
   zramSwap.enable = true;
 
-  security.rtkit.enable = true;
-
   services = {
-    pulseaudio.enable = false;
-    pipewire = {
-      enable = true;
-      alsa.enable = true;
-      alsa.support32Bit = true;
-      pulse.enable = true;
-    };
-
     printing.enable = true;
     power-profiles-daemon.enable = true;
     upower.enable = true;

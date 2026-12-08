@@ -2,8 +2,16 @@
     workspace "apps"
 
     window-rule {
-        exclude app-id=r#"^dev\.noctalia\.luciole$"#
+        match app-id=r#"^slack$"#
+        match app-id=r#"^discord$"#
+        match app-id=r#"^sone$"#
         open-on-workspace "apps"
+    }
+
+    window-rule {
+        match title="^Picture-in-Picture$"
+        open-floating true
+        default-floating-position x=32 y=32 relative-to="bottom-right"
     }
 
     window-rule {

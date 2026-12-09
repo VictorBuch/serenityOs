@@ -86,7 +86,7 @@
             OIDC_ISSUER = records.pocket-id.url;
             OIDC_DISPLAY_NAME = "Pocket ID";
             OIDC_USERNAME_CLAIM = "preferred_username";
-            OIDC_ONLY = "true";
+            OIDC_ONLY = "false";
           };
 
           extraOptions = [

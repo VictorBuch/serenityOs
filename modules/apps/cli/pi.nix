@@ -26,18 +26,18 @@
             description = "Search nixpkgs packages and NixOS, Home Manager and nix-darwin options";
           };
           gitea = {
-            command = "${pkgs.gitea-mcp-server}/bin/gitea-mcp";
+            command = "${pkgs.bashInteractive}/bin/bash";
             args = [
-              "-t"
-              "stdio"
-              "--host"
-              "https://git.victorbuch.com"
+              "-c"
+              ''
+                token=$(sed -nE 's#^https://[^:]+:([^@]+)@git\\.victorbuch\\.com.*#\\1#p' "$HOME/.git-credentials" | head -n1)
+                exec ${pkgs.gitea-mcp-server}/bin/gitea-mcp -t stdio --host https://git.victorbuch.com --token "$token"
+              ''
             ];
-            env.GITEA_ACCESS_TOKEN = "\${GITEA_ACCESS_TOKEN}";
             description = "Repositories, issues and pull requests on git.victorbuch.com";
           };
           dart = {
-            command = "dart";
+            command = "${pkgs.dart}/bin/dart";
             args = [
               "mcp-server"
               "--force-roots-fallback"

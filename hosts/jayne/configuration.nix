@@ -83,7 +83,21 @@ in
   home-manager.sharedModules = [
     inputs.zen-browser.homeModules.default
     # MIME type and thumbnailers ship with the edit360 package (environment.systemPackages above)
-    { xdg.mimeApps.defaultApplications."video/x-insta360-insv" = [ "edit360.desktop" ]; }
+    {
+      xdg.mimeApps.defaultApplications = {
+        "video/x-insta360-insv" = [ "edit360.desktop" ];
+        "video/mp4" = [ "vlc.desktop" ];
+        "video/x-matroska" = [ "vlc.desktop" ];
+        "video/webm" = [ "vlc.desktop" ];
+        "video/x-msvideo" = [ "vlc.desktop" ];
+        "video/quicktime" = [ "vlc.desktop" ];
+        "video/x-flv" = [ "vlc.desktop" ];
+        "video/mpeg" = [ "vlc.desktop" ];
+        "video/x-ms-wmv" = [ "vlc.desktop" ];
+        "video/3gpp" = [ "vlc.desktop" ];
+        "video/mp2t" = [ "vlc.desktop" ];
+      };
+    }
   ];
 
   # Jayne-specific boot configuration

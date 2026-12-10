@@ -21,7 +21,7 @@ in
               healthCheckTimeout = 900;
               models.qwen = {
                 ttl = 300;
-                cmd = "${pkgs.llama-cpp-vulkan}/bin/llama-server --port \${PORT} -hf unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M -ngl 99 --n-cpu-moe 20 -c ${toString context} -np 1 -ctk q8_0 -ctv q8_0 --flash-attn on --jinja --offline";
+                cmd = "${pkgs.llama-cpp-vulkan}/bin/llama-server --port \${PORT} -hf unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M -ngl 99 --n-cpu-moe 20 -t 8 -b 2048 -ub 2048 -c ${toString context} -np 1 -ctk q8_0 -ctv q8_0 --flash-attn on --jinja --offline";
               };
             }
           }";

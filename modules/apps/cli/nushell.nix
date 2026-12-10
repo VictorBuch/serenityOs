@@ -86,6 +86,18 @@ in
               }
             }
 
+            def nup [] {
+              cd ($env.HOME | path join "serenityOs")
+              let msg = "chore: update flake.lock and craft apps"
+              if (jj log -r @ --no-graph -T 'empty') == "true" {
+                jj desc -m $msg
+              } else {
+                jj new -m $msg
+              }
+              nix flake update
+              ./packages/craft-apps/update.sh
+            }
+
             def --wrapped rmal [...args] {
               nixos-rebuild switch --flake ($env.HOME | path join "serenityOs#mal") --target-host serenity@192.168.0.243 --ask-sudo-password ...$args
             }

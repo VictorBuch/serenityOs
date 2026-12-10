@@ -1,6 +1,15 @@
 {
   flake.modules.homeManager.pi =
     { config, pkgs, ... }:
+    let
+      subagent = "${pkgs.llm-agents.pi}/libexec/pi/examples/extensions/subagent";
+      localAgents = pkgs.runCommand "pi-subagents" { } ''
+        mkdir $out
+        for f in ${subagent}/agents/*.md; do
+          sed '/^model:/d' "$f" > $out/$(basename "$f")
+        done
+      '';
+    in
     {
       programs.pi-coding-agent = {
         enable = true;
@@ -12,12 +21,17 @@
           codemode.inlineBudget = 0;
           quietStartup = true;
           collapseChangelog = true;
+          compaction.reserveTokens = 8192;
+          extensions = [ subagent ];
         };
 
         appendSystem = ''
           Keep the context small. For searches, multi-file reads or anything that returns a lot of output, use codemode: run the calls in one script, in parallel where possible, and print only what you need. MCP tools are reached only from codemode; find them with searchTools().
         '';
       };
+
+      home.file."${config.programs.pi-coding-agent.configDir}/agents".source = localAgents;
+      home.file."${config.programs.pi-coding-agent.configDir}/prompts".source = "${subagent}/prompts";
 
       home.file."${config.programs.pi-coding-agent.configDir}/mcp.json".text = builtins.toJSON {
         mcpServers = {

@@ -14,6 +14,8 @@
   flake.modules.homeManager.herdr =
     { pkgs, lib, ... }:
     {
+      theme.noctalia.community = [ "herdr-app" ];
+
       xdg.configFile."herdr-app/keys.json".source = ./herdr-app-keys.json;
       xdg.configFile."herdr-app/layouts/clean.json".source = ./_herdr-app/layouts/clean.json;
       xdg.configFile."herdr-app/layouts/main-nav.json".source = ./_herdr-app/layouts/main-nav.json;

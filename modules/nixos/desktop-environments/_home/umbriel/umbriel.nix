@@ -71,6 +71,20 @@ in
         };
       };
 
+      output = lib.listToAttrs (
+        map (
+          o:
+          lib.nameValuePair o.name {
+            mode = "${toString o.width}x${toString o.height}@${toString o.refresh}";
+            position = [
+              o.x
+              o.y
+            ];
+            scale = o.scale;
+          }
+        ) session.outputs
+      );
+
       workspaces.back_and_forth = true;
 
       layout.extent_presets = [

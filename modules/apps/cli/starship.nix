@@ -101,7 +101,6 @@
 
           format = "$status$os $directory  \${custom.jj}\${custom.git} $golang$nodejs$php$python $cmd_duration$line_break$character";
 
-          # palette = "catppuccin_mocha"; # managed by stylix
 
           os = {
             disabled = false;
@@ -122,7 +121,7 @@
           };
 
           directory = {
-            style = "fg:peach";
+            style = "fg:bright-yellow";
             format = "[󰉋/$path]($style)";
             truncation_length = 3;
             truncation_symbol = ".../";
@@ -200,15 +199,15 @@
 
           docker_context = {
             symbol = "";
-            style = "fg:sapphire";
-            format = "[[$symbol( $context)](fg:sapphire)]($style)";
+            style = "fg:bright-blue";
+            format = "[[$symbol( $context)](fg:bright-blue)]($style)";
           };
 
           time = {
             disabled = false;
             time_format = "%R";
-            style = "fg:lavender";
-            format = "[[$time](fg:lavender)]($style)";
+            style = "fg:bright-purple";
+            format = "[[$time](fg:bright-purple)]($style)";
           };
 
           line_break = {
@@ -227,15 +226,15 @@
             success_symbol = "[╰](bold fg:green)";
             error_symbol = "[╰](bold fg:red)";
             vimcmd_symbol = "[╰](bold fg:green)";
-            vimcmd_replace_one_symbol = "[╰](bold fg:lavender)";
-            vimcmd_replace_symbol = "[╰](bold fg:lavender)";
+            vimcmd_replace_one_symbol = "[╰](bold fg:bright-purple)";
+            vimcmd_replace_symbol = "[╰](bold fg:bright-purple)";
             vimcmd_visual_symbol = "[╰](bold fg:yellow)";
           };
 
           cmd_duration = {
             show_milliseconds = false;
             format = "[󱎫 $duration]($style)";
-            style = "fg:pink";
+            style = "fg:bright-purple";
             disabled = false;
             show_notifications = true;
             min_time_to_notify = 45000;

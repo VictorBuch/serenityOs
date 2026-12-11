@@ -37,4 +37,5 @@ in
 {
   flake.modules.nixos.lazyvim = module;
   flake.modules.darwin.lazyvim = module;
+  flake.modules.homeManager.lazyvim.theme.noctalia.community = [ "lazyvim" ];
 }

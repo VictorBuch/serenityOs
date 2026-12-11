@@ -17,7 +17,10 @@
       rofi-vpn
     ];
 
+    theme.noctalia.community = [ "rofi" ];
+
     programs.rofi = {
+      theme = "${config.xdg.configHome}/rofi/noctalia.rasi";
       enable = true;
       package = pkgs.rofi;
       terminal = "${pkgs.ghostty}/bin/ghostty";
@@ -27,9 +30,6 @@
       # src/launcher/), so rofi is kept only for rofi-vpn and as the
       # xdg-desktop-portal-wlr screencast source chooser, which names
       # ${pkgs.rofi}/bin/rofi by absolute path.
-      #
-      # No bespoke theme: with the 115-line .rasi gone, stylix's rofi target
-      # owns these colors, which is one writer rather than two.
       extraConfig = {
         modi = "run";
         show-icons = true;

@@ -17,6 +17,10 @@ in
     }:
     {
 
+      theme.noctalia.community = [ "tmux" ];
+      theme.noctalia.user.tmux.post_hook =
+        lib.mkForce "tmux source-file -q ${config.xdg.configHome}/tmux/themes/noctalia.conf 2>/dev/null || true";
+
       home.packages = with pkgs; [
         fortune
       ];
@@ -31,6 +35,7 @@ in
         escapeTime = 0;
         plugins = [ pkgs.tmuxPlugins.vim-tmux-navigator ];
         extraConfig = ''
+          source-file -q ${config.xdg.configHome}/tmux/themes/noctalia.conf
           			## Unbind default session list (s) to allow sesh to use it
           			unbind s
 

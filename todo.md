@@ -11,3 +11,8 @@
   (Android TV / Roku / Infuse can't run any browser redirect flow, so OIDC
   alone never fixes them). Collapses the per-user-per-app credentials
   currently kept in Bitwarden.
+- [ ] Niri keybind usage trial: wrap binds in a script that logs the bind
+      name, then runs `niri msg action <x>`. After a few weeks, drop the binds
+      that never appear in the log. Today only `spawn` binds leave a trace
+      (systemd scopes in the user journal); the ~90 focus/move/resize binds
+      leave none.

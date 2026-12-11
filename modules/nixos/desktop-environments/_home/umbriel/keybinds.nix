@@ -1,4 +1,10 @@
-{ config, lib, ... }:
+{
+  config,
+  osConfig,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   apps = config.home.desktop.apps;
@@ -18,14 +24,68 @@ let
     cooldown_ms = 150;
   };
   digits = lib.range 1 9;
+
+  umbrielrun = pkgs.writeShellApplication {
+    name = "umbrielrun";
+    runtimeInputs = [
+      osConfig.programs.umbriel.package
+      pkgs.jq
+      pkgs.util-linux
+    ];
+    text = ''
+      re=$1
+      shift
+      id=$(umbriel windows --json | jq -r --arg re "$re" \
+        'first((if type == "object" then .ok else . end)[] | select(.app_id | test($re; "i")) | .id) // empty')
+      if [ -n "$id" ]; then
+        exec umbriel msg window-focus "$id"
+      fi
+      setsid "$@" >/dev/null 2>&1 &
+    '';
+  };
+  raise = app: spawn "umbrielrun '${app.regex}' ${app.command}";
+
+  pads = with apps; [
+    sone
+    discord
+    slack
+  ];
 in
 {
+  home.packages = [ umbrielrun ];
+
+  programs.umbriel.settings.scratchpad = map (app: {
+    name = app.command;
+    spawn_when_empty = app.command;
+  }) pads;
+
+  programs.umbriel.settings.window_rule = map (app: {
+    match.app_id = app.regex;
+    default_scratchpad = app.command;
+  }) pads;
+
   programs.umbriel.settings.keybinds = {
     "Mod+Ctrl+Escape" = once "cheatsheet-toggle";
 
     "Mod+Return" = spawn apps.ghostty.command;
     "Mod+B" = spawn apps.zen.command;
     "Mod+Y" = spawn "handy --toggle-transcription";
+
+    "Mod+1" = raise apps.zen;
+    "Mod+2" = raise {
+      regex = "herdr-app";
+      command = "herdr-app";
+    };
+    "Mod+3" = raise apps.obsidian;
+    "Mod+4" = raise apps.android-studio;
+    "Mod+5" = raise apps.reaper;
+    "Mod+6" = raise apps.davinci-resolve;
+    "Mod+7" = raise apps.steam;
+    "Mod+E" = raise apps.luciole;
+
+    "Mod+M" = once "scratchpad-toggle ${apps.sone.command}";
+    "Mod+D" = once "scratchpad-toggle ${apps.discord.command}";
+    "Mod+S" = once "scratchpad-toggle ${apps.slack.command}";
 
     "Mod+Shift+Return" = spawn "noctalia msg panel-toggle wallpaper";
     "Mod+Ctrl+S" = spawn "noctalia msg panel-toggle control-center";

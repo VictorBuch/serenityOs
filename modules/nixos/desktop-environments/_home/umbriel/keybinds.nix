@@ -1,0 +1,136 @@
+{ config, lib, ... }:
+
+let
+  apps = config.home.desktop.apps;
+  shell = lib.mapAttrs (_: lib.escapeShellArgs) config.home.desktop.shell.actions;
+
+  spawn = cmd: "spawn ${cmd}";
+  once = action: {
+    inherit action;
+    repeat = false;
+  };
+  locked = action: {
+    inherit action;
+    allow_when_locked = true;
+  };
+  cooldown = action: {
+    inherit action;
+    cooldown_ms = 150;
+  };
+  digits = lib.range 1 9;
+in
+{
+  programs.umbriel.settings.keybinds = {
+    "Mod+Ctrl+Escape" = once "cheatsheet-toggle";
+
+    "Mod+Return" = spawn apps.ghostty.command;
+    "Mod+B" = spawn apps.zen.command;
+    "Mod+Y" = spawn "handy --toggle-transcription";
+
+    "Mod+Shift+Return" = spawn "noctalia msg panel-toggle wallpaper";
+    "Mod+Ctrl+S" = spawn "noctalia msg panel-toggle control-center";
+    "Mod+Shift+S" = spawn shell.settings;
+    "Mod+Ctrl+Return" = spawn shell.launcher;
+    "Mod+G" = spawn shell.launcher-windows;
+    "Mod+Escape" = spawn shell.lock;
+    "Mod+Shift+Q" = spawn shell.session-menu;
+    "Mod+Shift+Escape" = spawn shell.lock-and-suspend;
+
+    "XF86AudioRaiseVolume" = locked (spawn shell.volume-up);
+    "XF86AudioLowerVolume" = locked (spawn shell.volume-down);
+    "XF86AudioMute" = locked (spawn shell.volume-mute);
+    "XF86AudioMicMute" = locked (spawn "noctalia msg mic-mute");
+    "XF86AudioNext" = locked (spawn "noctalia msg media next");
+    "XF86AudioPrev" = locked (spawn "noctalia msg media previous");
+    "XF86AudioPlay" = locked (spawn "noctalia msg media toggle");
+    "XF86AudioPause" = locked (spawn "noctalia msg media toggle");
+    "XF86MonBrightnessUp" = locked (spawn shell.brightness-up);
+    "XF86MonBrightnessDown" = locked (spawn shell.brightness-down);
+
+    "Mod+Q" = once "window-close";
+
+    "Mod+Left" = "window-focus-left";
+    "Mod+H" = "window-focus-left";
+    "Mod+Right" = "window-focus-right";
+    "Mod+L" = "window-focus-right";
+    "Mod+Up" = "window-focus-up";
+    "Mod+Down" = "window-focus-down";
+
+    "Mod+Ctrl+Left" = "column-move-left";
+    "Mod+Ctrl+H" = "column-move-left";
+    "Mod+Ctrl+Right" = "column-move-right";
+    "Mod+Ctrl+L" = "column-move-right";
+    "Mod+Ctrl+Up" = "window-move-up";
+    "Mod+Ctrl+Down" = "window-move-down";
+
+    "Mod+Home" = "column-focus-first";
+    "Mod+End" = "column-focus-last";
+    "Mod+Ctrl+Home" = "column-move-to-first";
+    "Mod+Ctrl+End" = "column-move-to-last";
+
+    "Mod+Shift+Left" = "output-focus-left";
+    "Mod+Shift+Right" = "output-focus-right";
+    "Mod+Shift+Up" = "output-focus-up";
+    "Mod+Shift+Down" = "output-focus-down";
+    "Mod+Shift+Ctrl+Left" = "column-move-to-output-left";
+    "Mod+Shift+Ctrl+Right" = "column-move-to-output-right";
+    "Mod+Shift+Ctrl+Up" = "column-move-to-output-up";
+    "Mod+Shift+Ctrl+Down" = "column-move-to-output-down";
+    "Mod+Shift+V" = once "window-focus-switch-floating";
+
+    "Mod+BracketLeft" = "window-consume-or-expel-left";
+    "Mod+BracketRight" = "window-consume-or-expel-right";
+    "Mod+Comma" = "window-consume-from-right";
+    "Mod+Period" = "window-consume-or-expel-right";
+
+    "Mod+R" = "window-cycle-primary-extent";
+    "Mod+Shift+R" = "window-cycle-primary-extent-back";
+    "Mod+Ctrl+Shift+R" = "window-cycle-secondary-extent";
+
+    "Mod+WheelDown" = cooldown "workspace-next";
+    "Mod+WheelUp" = cooldown "workspace-previous";
+    "Mod+Ctrl+WheelDown" = cooldown "column-move-to-workspace-next";
+    "Mod+Ctrl+WheelUp" = cooldown "column-move-to-workspace-previous";
+    "Mod+WheelRight" = "window-focus-right";
+    "Mod+WheelLeft" = "window-focus-left";
+    "Mod+Ctrl+WheelRight" = "column-move-right";
+    "Mod+Ctrl+WheelLeft" = "column-move-left";
+    "Mod+Shift+WheelDown" = "window-focus-right";
+    "Mod+Shift+WheelUp" = "window-focus-left";
+    "Mod+Ctrl+Shift+WheelDown" = "column-move-right";
+    "Mod+Ctrl+Shift+WheelUp" = "column-move-left";
+
+    "Mod+K" = "workspace-previous";
+    "Mod+J" = "workspace-next";
+    "Mod+Ctrl+K" = "column-move-to-workspace-previous";
+    "Mod+Ctrl+J" = "column-move-to-workspace-next";
+
+    "Mod+Tab" = once "overview-toggle";
+
+    "Mod+C" = "column-center";
+    "Mod+Minus" = "window-modify-primary-extent -0.1";
+    "Mod+Equal" = "window-modify-primary-extent +0.1";
+    "Mod+Shift+Minus" = "window-modify-secondary-extent -0.1";
+    "Mod+Shift+Equal" = "window-modify-secondary-extent +0.1";
+
+    "Mod+T" = once "window-toggle-floating";
+    "Mod+F" = once "window-toggle-maximize";
+    "Mod+Shift+F" = once "window-toggle-fullscreen";
+    "Mod+W" = once "column-toggle-tabbed";
+    "Mod+Shift+M" = once "window-toggle-maximize-to-edges";
+    "Mod+P" = once "window-toggle-pinned";
+
+    "Ctrl+Shift+1" = spawn shell.screenshot-region;
+    "Ctrl+Shift+2" = spawn shell.screenshot-fullscreen;
+
+    "Mod+Shift+Space" = "keyboard-layout-next";
+    "Ctrl+Alt+Delete" = once "session-quit";
+    "Mod+Shift+P" = once "dpms-off";
+  }
+  // lib.listToAttrs (
+    lib.concatMap (n: [
+      (lib.nameValuePair "Mod+Shift+${toString n}" "workspace-switch --index ${toString n}")
+      (lib.nameValuePair "Mod+Ctrl+${toString n}" "column-move-to-workspace --index ${toString n}")
+    ]) digits
+  );
+}

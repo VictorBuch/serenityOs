@@ -392,11 +392,11 @@
         "systems": "systems"
       },
       "locked": {
-        "lastModified": 1796892309,
-        "narHash": "sha256-wXvZDH4OY4dFYOuGhD0nlzorXDypJL15cLWxl8DyA7U=",
+        "lastModified": 1796951918,
+        "narHash": "sha256-0ThEGATk7lA6i6XuNk+7shuDdQKscnc73Q73aaS7zh0=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "e641f80b4ed274d2eafaadef87d9fa8590edd6a0",
+        "rev": "3c86edb22294daf3848ca9a86b0577276c52abb1",
         "type": "github"
       },
       "original": {
@@ -602,11 +602,11 @@
     "noctalia-templates": {
       "flake": false,
       "locked": {
-        "lastModified": 1796436794,
-        "narHash": "sha256-paqopGLiYESmgYTRBVwrUYI25Hl6f4kNOuB8nHpAL4E=",
+        "lastModified": 1796942975,
+        "narHash": "sha256-a4Ps7s9E9Hxivmfxvmbm1aQFJBp8dpjDC3AjZgrdRSY=",
         "owner": "noctalia-dev",
         "repo": "community-templates",
-        "rev": "db1ae4b1fcab96dbe4d54949ea3948a365c75dd5",
+        "rev": "2dde53336cd57b315ddc883d8b3e9a64ba55ac3f",
         "type": "github"
       },
       "original": {
@@ -760,11 +760,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796897647,
-        "narHash": "sha256-kRZn9I/FhbSXle87cdB3sPGjg3FRs7IgbI24+zBDh5g=",
+        "lastModified": 1796958144,
+        "narHash": "sha256-w5rOkhPLhnvuRjMb/lgmC89g1XStrYiZA+DR21tEOr4=",
         "owner": "CodeWithCJ",
         "repo": "SparkyFitness",
-        "rev": "dffacd3b9b7bdbb5adbd2943b1d952b1c62702db",
+        "rev": "2fa15e8b1121ef02dcba3d1765411f0e6c2df2b9",
         "type": "github"
       },
       "original": {

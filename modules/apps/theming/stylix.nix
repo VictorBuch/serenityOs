@@ -40,12 +40,11 @@
           {
             stylix = {
               enable = true;
-              autoEnable = true;
+              autoEnable = false;
               # HM uses useGlobalPkgs; disable overlays to avoid nixpkgs.overlays conflict
               overlays.enable = false;
               polarity = "dark";
               base16Scheme = "${pkgs.base16-schemes}/share/themes/tokyo-night-storm.yaml";
-              image = "${config.wallpaper}";
 
               inherit cursor;
 
@@ -65,41 +64,24 @@
                   name = "DejaVu Serif";
                 };
               };
-              opacity = {
-                terminal = 0.85;
-              };
 
-              targets =
-                (lib.genAttrs
-                  [
-                    "btop"
-                    "ghostty"
-                    "gtk"
-                    "hyprland"
-                    "noctalia"
-                    "noctalia-shell"
-                    "qt"
-                    "starship"
-                    "zen-browser"
-                  ]
-                  (_: {
-                    enable = false;
-                  })
-                )
-                // {
-                  # Not an authority question: these two set nixpkgs.overlays in the
-                  # HM context, which conflicts with home-manager.useGlobalPkgs.
-                  nixos-icons.enable = false;
-                  gtksourceview.enable = false;
-                };
+              targets = {
+                font-packages.enable = true;
+                fontconfig.enable = true;
+              };
             };
 
             home.packages = [ icons.package ];
 
-            dconf.settings."org/gnome/desktop/interface" = {
+            home.pointerCursor.x11.enable = true;
+
+            dconf.settings."org/gnome/desktop/interface" = with config.stylix.fonts; {
               icon-theme = icons.dark;
               cursor-theme = cursor.name;
               cursor-size = cursor.size;
+              font-name = "${sansSerif.name} ${toString sizes.applications}";
+              document-font-name = "${serif.name} ${toString (sizes.applications - 1)}";
+              monospace-font-name = "${monospace.name} ${toString sizes.applications}";
             };
           }
         )

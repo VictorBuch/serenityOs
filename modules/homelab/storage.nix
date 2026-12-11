@@ -195,8 +195,15 @@
             exit "''${rc}"
           fi
 
-          # Clean up empty directories, keeping the top-level share dirs.
-          find "''${CACHE}" -mindepth 2 -type d -empty -delete 2>/dev/null || true
+          # Prune only directories this run emptied, deepest first, never a
+          # top-level share dir. Empty dirs an app made itself stay.
+          xargs -0 dirname -z -- < "''${WORK}/files-from" | sort -zur |
+            while IFS= read -r -d "" d; do
+              while [[ "''${d}" == */* ]]; do
+                rmdir --ignore-fail-on-non-empty -- "''${CACHE:?}/''${d:?}" 2>/dev/null || break
+                d="''${d%/*}"
+              done
+            done
 
           echo "Cache cleanup complete. Usage now: $(usage_pct)%"
         '';

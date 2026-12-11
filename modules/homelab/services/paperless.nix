@@ -41,19 +41,10 @@
         # Create paperless directories and set proper ownership
         systemd.services.paperless-directories = {
           description = "Create Paperless directories and set ownership";
-          before = [
-            "paperless-scheduler.service"
-            "paperless-consumer.service"
-            "paperless-web.service"
-            "paperless-task-queue.service"
-          ];
           after = [ "mnt-pool.mount" ];
           requires = [ "mnt-pool.mount" ];
           wantedBy = [ "multi-user.target" ];
-          serviceConfig = {
-            Type = "oneshot";
-            RemainAfterExit = true;
-          };
+          serviceConfig.Type = "oneshot";
           script = ''
             # Function to check if directory has correct ownership and permissions
             check_dir() {
@@ -115,10 +106,12 @@
           after = [
             "mnt-pool.mount"
             "redis-paperless.service"
+            "paperless-directories.service"
           ];
           requires = [
             "mnt-pool.mount"
             "redis-paperless.service"
+            "paperless-directories.service"
           ];
           serviceConfig.PrivateNetwork = lib.mkForce false; # Allow Redis TCP connection on port 6382
         };
@@ -128,11 +121,13 @@
           after = [
             "mnt-pool.mount"
             "redis-paperless.service"
+            "paperless-directories.service"
             "paperless-scheduler.service"
           ];
           requires = [
             "mnt-pool.mount"
             "redis-paperless.service"
+            "paperless-directories.service"
           ];
           wants = [ "paperless-scheduler.service" ];
         };
@@ -140,11 +135,13 @@
           after = [
             "mnt-pool.mount"
             "redis-paperless.service"
+            "paperless-directories.service"
             "paperless-scheduler.service"
           ];
           requires = [
             "mnt-pool.mount"
             "redis-paperless.service"
+            "paperless-directories.service"
           ];
           wants = [ "paperless-scheduler.service" ];
         };
@@ -152,11 +149,13 @@
           after = [
             "mnt-pool.mount"
             "redis-paperless.service"
+            "paperless-directories.service"
             "paperless-scheduler.service"
           ];
           requires = [
             "mnt-pool.mount"
             "redis-paperless.service"
+            "paperless-directories.service"
           ];
           wants = [ "paperless-scheduler.service" ];
         };

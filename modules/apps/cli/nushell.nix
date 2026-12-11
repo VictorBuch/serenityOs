@@ -43,7 +43,12 @@ in
           environmentVariables = {
             EDITOR = "nvim";
           };
-          extraEnv = "	  ";
+          # herdr-core prepends /usr/local/sbin:...:/usr/bin:/bin to PATH. With envfs,
+          # /usr/bin/<name> then shadows nix binaries, and node can't load scripts through
+          # those envfs links (vtsls, tailwindcss-language-server fail to start in nvim).
+          extraEnv = lib.optionalString isLinux ''
+            $env.PATH = ($env.PATH | split row (char esep) | where {|p| $p not-in ["/usr/local/sbin" "/usr/local/bin" "/usr/sbin" "/usr/bin" "/sbin" "/bin"] })
+          '';
 
           # Set up Nix environment for Darwin (nushell doesn't auto-source /etc/bashrc)
           # On NixOS, the system handles PATH correctly including /run/wrappers/bin

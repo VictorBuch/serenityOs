@@ -3,3 +3,12 @@ polkit_agent = true
 
 [theme]
 source = "wallpaper"
+
+[wallpaper]
+transition_on_startup = true
+
+[wallpaper.automation]
+enabled = true
+interval_seconds = 1800
+order = "random"
+pause_on_fullscreen = true

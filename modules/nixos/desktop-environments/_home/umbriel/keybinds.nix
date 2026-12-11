@@ -88,6 +88,7 @@ in
     "Mod+S" = once "scratchpad-toggle ${apps.slack.command}";
 
     "Mod+Shift+Return" = spawn "noctalia msg panel-toggle wallpaper";
+    "Mod+Shift+W" = spawn "noctalia msg wallpaper-random";
     "Mod+Ctrl+S" = spawn "noctalia msg panel-toggle control-center";
     "Mod+Shift+S" = spawn shell.settings;
     "Mod+Ctrl+Return" = spawn shell.launcher;

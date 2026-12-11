@@ -19,6 +19,7 @@ in
   flake.modules.homeManager.system-tools =
     { ... }:
     {
+      theme.noctalia.builtin = [ "btop" ];
       programs.btop = {
         enable = true;
         settings.color_theme = "noctalia";

@@ -16,6 +16,8 @@
     ../common/noctalia.nix
   ];
 
+  theme.noctalia.builtin = [ "mango" ];
+
   home.desktop = {
     compositor.mango = {
       focus-or-run.enable = lib.mkDefault true;

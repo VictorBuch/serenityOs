@@ -11,6 +11,8 @@
     ../common/noctalia.nix
   ];
 
+  theme.noctalia.builtin = [ "hyprland" ];
+
   home.desktop = {
     shell.noctalia.enable = lib.mkDefault true;
     common = {

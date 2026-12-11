@@ -3,7 +3,6 @@
   pkgs,
   lib,
   inputs,
-  osConfig ? { },
   ...
 }:
 let
@@ -18,11 +17,6 @@ let
   davinci = lib.attrByPath [ "home" "desktop" "common" "davinci-convert" ] {
     enable = false;
   } config;
-
-  # Derived from the Theme Authority table in modules/common/theme-authority.nix.
-  # The fallback keeps this module evaluable under bare home-manager.
-  builtinTemplateIds = lib.attrByPath [ "theme" "authority" "noctalia" "builtinIds" ] [ ] osConfig;
-  userTemplates = lib.attrByPath [ "theme" "authority" "noctalia" "userTemplates" ] { } osConfig;
 
   bin = "${config.programs.noctalia.package}/bin/noctalia";
   msg =
@@ -46,33 +40,49 @@ in
       package = inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default;
     };
 
+    theme.noctalia.builtin = [
+      "gtk3"
+      "gtk4"
+      "qt"
+      "kcolorscheme"
+    ];
+
     home.liveSeams.noctalia.path = ".config/noctalia/config.toml";
-    xdg.configFile."noctalia/nix.toml".source = (pkgs.formats.toml { }).generate "noctalia-nix.toml" ({
-      theme.templates = {
-        enable_builtin_templates = true;
-        builtin_ids = builtinTemplateIds;
-        enable_community_templates = false;
-        user = userTemplates;
-      };
-      wallpaper.directory = config.wallpapers.path;
-    }
-    // lib.optionalAttrs davinci.enable {
-      plugins.source = map (name: {
-        inherit name;
-        kind = "git";
-        location = "https://github.com/noctalia-dev/${name}-plugins";
-        enabled = true;
-      }) [ "official" "community" ] ++ [
-        {
-          name = "serenityos";
-          kind = "path";
-          location = "${davinci.pluginPackage}";
-          enabled = true;
-        }
-      ];
-      plugins.enabled = [ davinci.pluginId ];
-      widget.davinci-convert.type = davinci.widgetType;
-    });
+    xdg.configFile."noctalia/nix.toml".source = (pkgs.formats.toml { }).generate "noctalia-nix.toml" (
+      {
+        theme.templates = {
+          enable_builtin_templates = true;
+          builtin_ids = lib.sort lib.lessThan (lib.unique config.theme.noctalia.builtin);
+          enable_community_templates = false;
+          user = config.theme.noctalia.user;
+        };
+        wallpaper.directory = config.wallpapers.path;
+      }
+      // lib.optionalAttrs davinci.enable {
+        plugins.source =
+          map
+            (name: {
+              inherit name;
+              kind = "git";
+              location = "https://github.com/noctalia-dev/${name}-plugins";
+              enabled = true;
+            })
+            [
+              "official"
+              "community"
+            ]
+          ++ [
+            {
+              name = "serenityos";
+              kind = "path";
+              location = "${davinci.pluginPackage}";
+              enabled = true;
+            }
+          ];
+        plugins.enabled = [ davinci.pluginId ];
+        widget.davinci-convert.type = davinci.widgetType;
+      }
+    );
 
     home.desktop.shell = {
       start = [ bin ];

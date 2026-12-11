@@ -14,4 +14,5 @@
         ];
       };
     };
+  flake.modules.homeManager.luciole.theme.noctalia.builtin = [ "luciole" ];
 }

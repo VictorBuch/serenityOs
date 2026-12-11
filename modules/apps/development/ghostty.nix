@@ -61,6 +61,7 @@ in
         };
     in
     {
+      theme.noctalia.builtin = [ "ghostty" ];
       programs.ghostty = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
         enable = true;
         inherit settings;

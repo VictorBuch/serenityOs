@@ -16,10 +16,6 @@
         package = pkgs.colloid-icon-theme;
         dark = "Colloid-Dark";
       };
-
-      # The system-level table in modules/common/theme-authority.nix. Bound here
-      # because `config` is shadowed inside the home-manager module below.
-      authority = config.theme.authority;
     in
     {
       # Inject stylix HM module and config via sharedModules
@@ -73,12 +69,23 @@
                 terminal = 0.85;
               };
 
-              # One entry per stylix target the authority table hands to someone
-              # else. Adding an app to that table is what switches its target off.
               targets =
-                (lib.genAttrs authority.stylix.disabledTargets (_: {
-                  enable = false;
-                }))
+                (lib.genAttrs
+                  [
+                    "btop"
+                    "ghostty"
+                    "gtk"
+                    "hyprland"
+                    "noctalia"
+                    "noctalia-shell"
+                    "qt"
+                    "starship"
+                    "zen-browser"
+                  ]
+                  (_: {
+                    enable = false;
+                  })
+                )
                 // {
                   # Not an authority question: these two set nixpkgs.overlays in the
                   # HM context, which conflicts with home-manager.useGlobalPkgs.

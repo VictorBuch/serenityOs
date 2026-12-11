@@ -18,6 +18,21 @@ in
       ...
     }:
     {
+      theme.noctalia.user = lib.listToAttrs (
+        map
+          (sheet: {
+            name = "zen_${sheet}";
+            value = {
+              input_path = "${inputs.noctalia-templates}/zen-browser/zen-${sheet}.css";
+              output_path = "$XDG_CACHE_HOME/noctalia/zen-browser/zen-${sheet}.css";
+            };
+          })
+          [
+            "userChrome"
+            "userContent"
+          ]
+      );
+
       programs.zen-browser = {
         enable = true;
         profiles.${config.home.username} =

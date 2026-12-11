@@ -10,6 +10,8 @@
     ../common/davinci-convert.nix
   ];
 
+  theme.noctalia.builtin = [ "umbriel" ];
+
   home.desktop = {
     shell.noctalia.enable = lib.mkDefault true;
   };

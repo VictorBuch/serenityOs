@@ -663,6 +663,7 @@
         "sops-nix": "sops-nix",
         "sparkyfitness": "sparkyfitness",
         "stylix": "stylix",
+        "umbriel": "umbriel",
         "wallpapers-nord": "wallpapers-nord",
         "wannashare": "wannashare",
         "zen-browser": "zen-browser"
@@ -931,6 +932,27 @@
         "type": "github"
       }
     },
+    "umbriel": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "xdg-desktop-portal-umbriel": "xdg-desktop-portal-umbriel"
+      },
+      "locked": {
+        "lastModified": 1797014828,
+        "narHash": "sha256-NUqj85pHqTkBUECeYsdb7x/yWsnXBiPFHz1FyUX7FVQ=",
+        "owner": "noctalia-dev",
+        "repo": "umbriel",
+        "rev": "91591de9da42301c716b509e10625a45df1fc1c3",
+        "type": "github"
+      },
+      "original": {
+        "owner": "noctalia-dev",
+        "repo": "umbriel",
+        "type": "github"
+      }
+    },
     "wallpapers-nord": {
       "flake": false,
       "locked": {
@@ -960,6 +982,27 @@
       "original": {
         "type": "git",
         "url": "https://git.victorbuch.com/Smoothless/WannaShare.git"
+      }
+    },
+    "xdg-desktop-portal-umbriel": {
+      "inputs": {
+        "nixpkgs": [
+          "umbriel",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796737064,
+        "narHash": "sha256-j74BuybejIxsnURWtjN0Ja6hZTaa3dRNfVlPfgvVl0g=",
+        "owner": "noctalia-dev",
+        "repo": "xdg-desktop-portal-umbriel",
+        "rev": "605ae52badf5895c9c7d9fc577fb152f2aed5896",
+        "type": "github"
+      },
+      "original": {
+        "owner": "noctalia-dev",
+        "repo": "xdg-desktop-portal-umbriel",
+        "type": "github"
       }
     },
     "zen-browser": {

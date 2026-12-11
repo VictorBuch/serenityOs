@@ -138,6 +138,11 @@ let
             noctaliaTemplates = [ "niri" ];
             note = "Focus ring, border and tab colors in ~/.config/niri/noctalia.kdl, included last from config.kdl.";
           };
+          umbriel = {
+            colors = "noctalia";
+            noctaliaTemplates = [ "umbriel" ];
+            note = "Border, tab and overview colors in ~/.config/umbriel/noctalia.toml, an optional include of config.toml.";
+          };
           hyprland = {
             colors = "noctalia";
             noctaliaTemplates = [ "hyprland" ];

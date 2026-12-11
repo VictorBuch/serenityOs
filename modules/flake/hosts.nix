@@ -126,6 +126,7 @@ let
         "activitywatch"
         "sddm"
         "niri"
+        "umbriel"
         "user"
         "amd-gpu"
         "security"

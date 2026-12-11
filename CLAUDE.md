@@ -74,7 +74,7 @@ in their configuration file.
 - **flake-parts**: Flake output framework; `flake.modules` holds the aspects
 - **import-tree** (`denful/import-tree`): Auto-import module directories
 - **disko**: Declarative disk partitioning (used with nixos-anywhere for onboarding)
-- **stylix**: System-wide theming
+- **stylix**: Fonts, cursor and icons only (`autoEnable = false`); noctalia owns colors
 - **nvf**: Neovim flake
 - **sops-nix**: Secret management using SOPS
 - **zen-browser**: Custom browser package
@@ -259,6 +259,36 @@ Linux-only app defines no `darwin` aspect, so it goes only in Linux hosts'
 must not read `pkgs`; branch on the class instead (see
 `modules/common/yubikey.nix`). New files must be tracked (`jj st`) before
 evaluation sees them.
+
+### Theming and wallpapers
+
+noctalia owns every color: it derives a palette from the current wallpaper and
+renders templates for other apps at runtime. Stylix only sets fonts, cursor and
+icons. Terminal apps with no template (fzf, nushell, herdr, starship) follow
+ghostty's ANSI palette, which noctalia themes.
+
+To theme an app, add one line to its `homeManager` aspect:
+
+```nix
+theme.noctalia.builtin = [ "ghostty" ];   # templates shipped with noctalia
+theme.noctalia.community = [ "zed" ];     # directories of the noctalia-templates input
+```
+
+`home/noctalia-templates.nix` turns community names into user templates, so a
+field can be overridden with `theme.noctalia.user.<entry>.<field> = lib.mkForce ...`.
+Do that when a template's `post_hook` edits a config file Home Manager owns (see
+`modules/apps/development/tmux.nix`). Also re-declare any font or opacity
+setting the app got from stylix: noctalia templates write colors only.
+
+Nix decides which apps follow the theme and where wallpapers come from
+(`home/wallpaper-pool.nix`: add images to `home/wallpapers/` or a pack). The
+noctalia GUI decides the look (wallpaper, transitions, rotation, dark/light) and
+writes `~/.local/state/noctalia/settings.toml`, which beats nix. Defaults that
+should survive live in `dotfiles/.config/noctalia/config.toml`. Never star a
+wallpaper while a builtin palette is active: the favorite stores that palette
+and re-applies it.
+
+Keys: `Mod+Shift+Return` wallpaper picker, `Mod+Shift+W` random wallpaper.
 
 ### Homelab Services
 

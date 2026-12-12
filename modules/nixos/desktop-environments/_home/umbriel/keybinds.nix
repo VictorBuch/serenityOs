@@ -67,8 +67,6 @@ in
   programs.umbriel.settings.keybinds = {
     "Mod+Ctrl+Escape" = once "cheatsheet-toggle";
 
-    "Mod+Return" = spawn apps.ghostty.command;
-    "Mod+B" = spawn apps.zen.command;
     "Mod+Y" = spawn "handy --toggle-transcription";
 
     "Mod+1" = raise apps.zen;
@@ -169,10 +167,6 @@ in
     "Mod+Tab" = once "overview-toggle";
 
     "Mod+C" = "column-center";
-    "Mod+Minus" = "window-modify-primary-extent -0.1";
-    "Mod+Equal" = "window-modify-primary-extent +0.1";
-    "Mod+Shift+Minus" = "window-modify-secondary-extent -0.1";
-    "Mod+Shift+Equal" = "window-modify-secondary-extent +0.1";
 
     "Mod+T" = once "window-toggle-floating";
     "Mod+F" = once "window-toggle-maximize";
@@ -185,8 +179,6 @@ in
     "Ctrl+Shift+2" = spawn shell.screenshot-fullscreen;
 
     "Mod+Shift+Space" = "keyboard-layout-next";
-    "Ctrl+Alt+Delete" = once "session-quit";
-    "Mod+Shift+P" = once "dpms-off";
   }
   // lib.listToAttrs (
     lib.concatMap (n: [

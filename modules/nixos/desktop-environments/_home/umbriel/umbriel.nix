@@ -93,7 +93,13 @@ in
         0.667
       ];
 
-      window_rule = map windowRule (lib.filter (r: r.float != null) config.home.desktop.windowRules);
+      window_rule = map windowRule (lib.filter (r: r.float != null) config.home.desktop.windowRules) ++ [
+        {
+          match.app_id = "^REAPER$|^reaper$";
+          match.is_dialog = true;
+          default_floating = true;
+        }
+      ];
     };
   };
 }

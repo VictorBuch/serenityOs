@@ -19,6 +19,10 @@ let
       "handy"
       "--start-hidden"
     ]
+    [
+      "xwayland-satellite"
+      ":12"
+    ]
   ];
 
   axis = r: name: lib.optional (r.${name} != null) (lib.nameValuePair name r.${name});
@@ -56,6 +60,7 @@ in
         QT_QPA_PLATFORM = "wayland";
         QT_QPA_PLATFORMTHEME = "qt6ct";
         QT_WAYLAND_DISABLE_WINDOWDECORATION = "1";
+        REAPER_DISPLAY = ":12";
       };
 
       input = {

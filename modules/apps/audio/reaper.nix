@@ -428,6 +428,10 @@
         # Idempotent and fast; home-manager activation does the same on rebuild.
         ${track.yabridgectl}/bin/yabridgectl sync >/dev/null 2>&1 || true
 
+        if [ -n "''${REAPER_DISPLAY:-}" ]; then
+          export DISPLAY="$REAPER_DISPLAY"
+        fi
+
         exec ${pkgs.reaper}/bin/reaper "$@"
       '';
 

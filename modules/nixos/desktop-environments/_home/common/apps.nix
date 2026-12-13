@@ -70,6 +70,10 @@ in
         "ghostty"
       ];
     };
+    herdr-app = {
+      command = "herdr-app";
+      windowIds = [ "herdr-app" ];
+    };
     figma = {
       command = "figma-linux";
       windowIds = [

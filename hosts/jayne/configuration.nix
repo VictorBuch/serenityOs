@@ -82,6 +82,7 @@ in
   # the flake's as well makes the option collide.
   home-manager.sharedModules = [
     inputs.zen-browser.homeModules.default
+    { home.file."Pictures/Wallpapers/nord-DWM-Titus.png".enable = false; }
     # MIME type and thumbnailers ship with the edit360 package (environment.systemPackages above)
     {
       xdg.mimeApps.defaultApplications = {
@@ -161,7 +162,7 @@ in
   # Desktop environments
   desktop = {
     session = {
-      makeDefault = false;
+      makeDefault = true;
       fileManager = "luciole";
       outputs = [
         {
@@ -180,7 +181,7 @@ in
       ];
       autostartApps = [
         "zen"
-        "ghostty"
+        "herdr-app"
       ];
     };
   };

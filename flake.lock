@@ -141,11 +141,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797193463,
-        "narHash": "sha256-FrriHY32JDhufn+pW+B5wn6liiMrVuPMWQRRDSTiFlE=",
+        "lastModified": 1797193568,
+        "narHash": "sha256-aI2i68cGPOwF9zu6NtOXlPNdjp/OHwivxG382eTTNjE=",
         "ref": "main",
-        "rev": "3c325f3e5bb4f02a2f8629f8b100f43f27a8caf3",
-        "revCount": 56,
+        "rev": "6ebdc19dfd1fc5e51b941518c18ed4bfe160ca84",
+        "revCount": 60,
         "type": "git",
         "url": "file:///home/jayne/Documents/github/edit-360"
       },

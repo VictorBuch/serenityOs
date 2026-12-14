@@ -475,7 +475,7 @@ Some services run as Docker containers managed by systemd:
 - **Naming**: `docker-<serviceName>`
 - **Control**: Use systemd commands, not docker CLI
   ```bash
-  systemctl status docker-uptime-kuma
+  systemctl status docker-wallos
   systemctl restart docker-crafty
   ```
 

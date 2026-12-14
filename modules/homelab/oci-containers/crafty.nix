@@ -47,8 +47,7 @@
           "d ${storage}/crafty/backups 0770 ${uid} ${user.group}"
         ];
         virtualisation.oci-containers.containers.crafty = {
-          image = "registry.gitlab.com/crafty-controller/crafty-4:latest";
-          pull = "always";
+          image = "registry.gitlab.com/crafty-controller/crafty-4:4.11.1";
           autoStart = true;
           environment = {
             TZ = config.time.timeZone;

@@ -225,8 +225,7 @@
 
         # --- Invoice Ninja App (PHP-FPM) ---
         virtualisation.oci-containers.containers.invoiceninja = {
-          image = "invoiceninja/invoiceninja-debian:latest";
-          pull = "always";
+          image = "invoiceninja/invoiceninja-debian:5.14.1";
           volumes = [
             "${stateDir}/public:/var/www/html/public"
             "${stateDir}/storage:/var/www/html/storage"

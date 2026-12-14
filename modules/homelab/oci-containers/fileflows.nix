@@ -37,8 +37,7 @@
 
         # FileFlows container
         virtualisation.oci-containers.containers.fileflows = {
-          image = "revenz/fileflows";
-          pull = "always";
+          image = "revenz/fileflows:26.12";
           autoStart = true;
 
           # Loopback-only: Caddy fronts the UI at fileflows.<domain>. Publishing

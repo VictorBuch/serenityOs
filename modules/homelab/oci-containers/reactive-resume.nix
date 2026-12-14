@@ -121,8 +121,7 @@
 
         # --- Browserless (Chromium) Container ---
         virtualisation.oci-containers.containers.rxresume-browserless = {
-          image = "ghcr.io/browserless/chromium:latest";
-          pull = "always";
+          image = "ghcr.io/browserless/chromium:v2.66.0";
           autoStart = true;
 
           environment = {
@@ -143,8 +142,7 @@
 
         # --- SeaweedFS Container ---
         virtualisation.oci-containers.containers.rxresume-seaweedfs = {
-          image = "chrislusf/seaweedfs:latest";
-          pull = "always";
+          image = "chrislusf/seaweedfs:4.57";
           autoStart = true;
 
           cmd = [
@@ -200,10 +198,8 @@
               done
 
               echo "Creating S3 bucket..."
-              ${pkgs.docker}/bin/docker run --rm \
-                --network=rxresume-network \
-                quay.io/minio/mc:latest \
-                sh -c "mc alias set seaweedfs http://rxresume-seaweedfs:8333 seaweedfs seaweedfs && mc mb seaweedfs/reactive-resume --ignore-existing"
+              ${pkgs.docker}/bin/docker exec rxresume-seaweedfs sh -c \
+                'echo s3.bucket.list | weed shell | grep -qw reactive-resume || echo "s3.bucket.create -name reactive-resume" | weed shell'
 
               echo "Bucket created successfully"
             '';
@@ -214,8 +210,7 @@
 
         # --- Main Reactive Resume Container ---
         virtualisation.oci-containers.containers.reactive-resume = {
-          image = "amruthpillai/reactive-resume:latest";
-          pull = "always";
+          image = "amruthpillai/reactive-resume:v6.1.2";
           autoStart = true;
           dependsOn = [
             "rxresume-postgres"

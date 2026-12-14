@@ -31,8 +31,7 @@
         };
 
         virtualisation.oci-containers.containers.music-assistant = {
-          image = "ghcr.io/music-assistant/server:latest";
-          pull = "always";
+          image = "ghcr.io/music-assistant/server:2.10.16";
           autoStart = true;
 
           # Host networking is required: player discovery (mDNS/Chromecast/AirPlay)

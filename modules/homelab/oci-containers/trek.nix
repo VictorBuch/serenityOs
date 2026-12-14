@@ -61,8 +61,7 @@
         };
 
         virtualisation.oci-containers.containers.trek = {
-          image = "mauriceboe/trek:latest";
-          pull = "always";
+          image = "mauriceboe/trek:5.3.0";
           autoStart = true;
 
           ports = [ "${toString records.trek.port}:3000" ];

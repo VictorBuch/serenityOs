@@ -187,9 +187,7 @@
             };
 
             virtualisation.oci-containers.containers.qui = {
-              # No semver tags published yet, only `latest`. Pin to digest once stable.
-              image = "ghcr.io/autobrr/qui:latest";
-              pull = "always";
+              image = "ghcr.io/autobrr/qui:v1.38.0";
               autoStart = true;
               dependsOn = [ "qbittorrent" ];
 

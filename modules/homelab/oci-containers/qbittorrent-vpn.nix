@@ -59,7 +59,7 @@
             };
 
             virtualisation.oci-containers.containers.pia-tun = {
-              image = "x0lie/pia-tun:1.1.0";
+              image = "x0lie/pia-tun:1.1.5";
               autoStart = true;
 
               # Internal port stays 8080 (matches pia-tun's PS_URL default).

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "enabledManagers": ["custom.regex"],
+  "dependencyDashboard": false,
+  "minimumReleaseAge": "3 days",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Container images in oci-containers modules",
+      "managerFilePatterns": ["/^modules/homelab/.+\\.nix$/"],
+      "matchStrings": ["image = \"(?<depName>[^\":]+):(?<currentValue>[^\"]+)\""],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Database majors need a manual dump and restore",
+      "matchPackageNames": ["postgres", "pgvector/pgvector", "mysql", "redis"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "Private trackers whitelist client versions; bump by hand after checking them",
+      "matchPackageNames": ["lscr.io/linuxserver/qbittorrent"],
+      "enabled": false
+    }
+  ]
+}

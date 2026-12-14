@@ -62,13 +62,8 @@ in
   # Define a user account.
   user.userName = username;
 
-  services = {
-    # Enable automatic login for the user.
-    getty.autologinUser = username;
-
-    # Load nvidia driver for Xorg and Wayland
-    xserver.videoDrivers = [ "nvidia" ];
-  };
+  # Load nvidia driver for Xorg and Wayland
+  services.xserver.videoDrivers = [ "nvidia" ];
 
   # Sops configuration
   sops = {

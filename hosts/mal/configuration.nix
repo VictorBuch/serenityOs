@@ -254,6 +254,7 @@ in
         "projects"
         "retroarch-saves"
         "retroarch-states"
+        "ps2-memcards"
       ];
       devices = {
         jayne = "EH24C44-KUKHML6-JGORFNR-M332DXJ-MTFC4HL-PIMYZ5J-JU2Q6ZJ-RBMEOQN";

@@ -16,3 +16,13 @@
       that never appear in the log. Today only `spawn` binds leave a trace
       (systemd scopes in the user journal); the ~90 focus/move/resize binds
       leave none.
+- [ ] Emulator saves stay on Syncthing (decided 2026-12-14)
+      Folders via mal: `retroarch-saves`, `retroarch-states`, `ps2-memcards`
+      (jayne `~/.config/PCSX2/memcards`, oppo `/sdcard/Emulation/saves/ps2`).
+      oppo moves to `/sdcard/Emulation/{saves,states}/retroarch`, sort by core
+      on, same core per system on both devices (N64 is split today). Merge the
+      two PS2 `.ps2` cards by hand before the first sync. No PS2 save states.
+
+  RomM stays on 5.4.1 until nixpkgs packages 5.5: 5.5.x needs rq 3, `rq cron`
+  instead of rqscheduler, and a new worker layout. After the next flake update
+  (nixpkgs PR 594877), drop the `scans` worker override in romm.nix.

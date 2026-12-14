@@ -51,7 +51,21 @@ in
     enable = true;
 
     settings = {
-      include.optional.files = [ "noctalia.toml" ];
+      include = {
+        files = [
+          "${osConfig.programs.umbriel.package}/share/umbriel/effects/animation/workspace_wipe/effect.toml"
+        ];
+        optional.files = [ "noctalia.toml" ];
+      };
+
+      animation = {
+        workspaces = {
+          style = "reveal";
+          effect = "workspace_wipe";
+        };
+        windows_drag.physics = true;
+        dim_unfocused.dim = 0.2;
+      };
 
       general.autostart = map lib.escapeShellArgs autostart;
 
@@ -64,6 +78,7 @@ in
       };
 
       input = {
+        tiled_edge_resize = true;
         keyboard = {
           layout = lib.concatStringsSep "," session.input.layouts;
           repeat_delay = session.input.repeatDelay;
@@ -98,11 +113,39 @@ in
         0.667
       ];
 
-      window_rule = map windowRule (lib.filter (r: r.float != null) config.home.desktop.windowRules) ++ [
+      window_rule =
+        [ { blur = true; } ]
+        ++ map windowRule (lib.filter (r: r.float != null) config.home.desktop.windowRules)
+        ++ [
+          {
+            match.app_id = "^REAPER$|^reaper$";
+            match.is_dialog = true;
+            default_floating = true;
+          }
+          {
+            match.app_id = "^dev\\.noctalia\\.Noctalia$";
+            default_floating = true;
+            default_floating_size_px = {
+              width = 1020;
+              height = 900;
+            };
+          }
+          {
+            match.is_floating = true;
+            title_bar = "forced";
+          }
+        ];
+
+      layer_rule = [
         {
-          match.app_id = "^REAPER$|^reaper$";
-          match.is_dialog = true;
-          default_floating = true;
+          match.namespace = "^noctalia-(bar-[^\"]+|notification|dock|panel|attached-panel|osd)$";
+          blur = true;
+          blur_ignore_alpha = 0.4;
+          blur_popups = true;
+        }
+        {
+          match.namespace = "^noctalia-(notification|dock|panel|attached-panel|osd)$";
+          blur_optimized = false;
         }
       ];
     };

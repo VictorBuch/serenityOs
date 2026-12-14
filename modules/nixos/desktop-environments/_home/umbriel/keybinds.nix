@@ -91,6 +91,7 @@ in
     "Mod+Shift+S" = spawn shell.settings;
     "Mod+Ctrl+Return" = spawn shell.launcher;
     "Mod+G" = spawn shell.launcher-windows;
+    "Mod+Alt+Tab" = spawn "noctalia msg window-switcher hold";
     "Mod+Escape" = spawn shell.lock;
     "Mod+Shift+Q" = spawn shell.session-menu;
     "Mod+Shift+Escape" = spawn shell.lock-and-suspend;
@@ -146,6 +147,11 @@ in
     "Mod+Shift+R" = "window-cycle-primary-extent-back";
     "Mod+Ctrl+Shift+R" = "window-cycle-secondary-extent";
 
+    "Mod+Minus" = "window-modify-primary-extent -0.02";
+    "Mod+Equal" = "window-modify-primary-extent +0.02";
+    "Mod+Ctrl+Minus" = "window-modify-secondary-extent -0.02";
+    "Mod+Ctrl+Equal" = "window-modify-secondary-extent +0.02";
+
     "Mod+WheelDown" = cooldown "workspace-next";
     "Mod+WheelUp" = cooldown "workspace-previous";
     "Mod+Ctrl+WheelDown" = cooldown "column-move-to-workspace-next";
@@ -172,6 +178,8 @@ in
     "Mod+F" = once "window-toggle-maximize";
     "Mod+Shift+F" = once "window-toggle-fullscreen";
     "Mod+W" = once "column-toggle-tabbed";
+    "Mod+Alt+Left" = "column-focus-tab-previous";
+    "Mod+Alt+Right" = "column-focus-tab-next";
     "Mod+Shift+M" = once "window-toggle-maximize-to-edges";
     "Mod+P" = once "window-toggle-pinned";
 

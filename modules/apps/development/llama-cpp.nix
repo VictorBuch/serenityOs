@@ -12,7 +12,10 @@ in
     };
 
   flake.modules.homeManager.llama-cpp =
-    { pkgs, ... }:
+    { config, pkgs, ... }:
+    let
+      models = "${config.home.homeDirectory}/models/qwen4-pi";
+    in
     {
       systemd.user.services.llama-swap = {
         Unit.Description = "llama-swap: serve Qwen on demand";
@@ -23,7 +26,7 @@ in
               healthCheckTimeout = 900;
               models.qwen = {
                 ttl = 300;
-                cmd = "${pkgs.llama-cpp-vulkan}/bin/llama-server --port \${PORT} -hf unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M -ngl 99 --n-cpu-moe 20 -t 8 -b 2048 -ub 2048 -c ${toString context} -np 1 -ctk q8_0 -ctv q8_0 --flash-attn on --jinja --offline --reasoning-budget ${toString thinkBudget} --reasoning-budget-message 'Time to answer.' --temp 0.6 --top-k 20 --min-p 0 --presence-penalty 1.5";
+                cmd = "${pkgs.llama-cpp-vulkan}/bin/llama-server --port \${PORT} -m ${models}/Qwen4-35B-A3B-v4.2-Uncensored-Mixed-Q4_K_M.gguf --ple ${models}/Qwen4-35B-A3B-PLE-Q4.gguf --mmproj ${models}/mmproj-BF16.gguf -ngl 99 --n-cpu-moe 20 -t 8 -b 2048 -ub 2048 -c ${toString context} -np 1 -ctk q8_0 -ctv q8_0 --flash-attn on --jinja --offline --reasoning-budget ${toString thinkBudget} --reasoning-budget-message 'Time to answer.' --temp 0.6 --top-k 20 --min-p 0 --presence-penalty 0.0";
               };
             }
           }";
@@ -46,8 +49,12 @@ in
           models = [
             {
               id = "qwen";
-              name = "Qwen4 35B-A3B";
+              name = "Qwen4 35B-A3B Pi v4.2 Uncensored";
               reasoning = true;
+              input = [
+                "text"
+                "image"
+              ];
               thinkingLevelMap = {
                 minimal = null;
                 low = "low";

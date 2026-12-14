@@ -6,9 +6,18 @@ source = "wallpaper"
 
 [wallpaper]
 transition_on_startup = true
+transition = ["vortex", "honeycomb", "golden", "melt"]
 
 [wallpaper.automation]
 enabled = true
 interval_seconds = 1800
 order = "random"
 pause_on_fullscreen = true
+
+[bar.default.dead_zone.actions]
+left = "panel-toggle launcher"
+right = "panel-toggle control-center"
+
+[lockscreen]
+blurred_desktop = true
+transition = ["vortex", "honeycomb", "golden", "melt"]

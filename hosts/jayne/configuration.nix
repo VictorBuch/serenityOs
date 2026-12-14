@@ -171,13 +171,6 @@ in
           height = 1440;
           refresh = 143.912;
         }
-        {
-          name = "Virtual-1";
-          width = 2560;
-          height = 1600;
-          refresh = 60;
-          scale = 1.1;
-        }
       ];
       autostartApps = [
         "zen"

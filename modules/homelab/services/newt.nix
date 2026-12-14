@@ -15,8 +15,15 @@
       # header; exposure = sso becomes Pangolin's SSO auth screen.
       mkResource = name: r: {
         inherit name;
-        protocol = "http";
+        mode = "http";
         full-domain = "${name}.${r.domain}";
+        labels = lib.optional (r.tile != null) r.tile.group;
+        maintenance = {
+          enabled = true;
+          type = "automatic";
+          title = "Down for maintenance";
+          message = "The homelab is offline right now. Try again in a bit.";
+        };
         # Caddy routes by Host and needs a matching SNI to complete the TLS
         # handshake — traefik would otherwise dial SNI-less (tunnel IP target)
         # and Caddy rejects that.
@@ -69,6 +76,7 @@
         inherit (r) scheme;
         ssl = true;
         full-domain = "${name}.${r.domain}";
+        labels = lib.optional (r.tile != null) r.tile.group;
       };
 
       # Keyed by subdomain: that is the resource's name in Pangolin.

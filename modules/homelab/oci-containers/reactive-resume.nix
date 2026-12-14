@@ -237,7 +237,7 @@
 
           environment = {
             # Server
-            "TZ" = "Europe/Copenhagen";
+            "TZ" = config.time.timeZone;
             "NODE_ENV" = "production";
             "APP_URL" = hl.records.reactive-resume.url;
             "PRINTER_APP_URL" = "http://reactive-resume:3000";

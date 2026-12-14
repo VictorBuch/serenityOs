@@ -204,7 +204,7 @@
             homeassistant = {
               name = "Home";
               unit_system = "metric";
-              time_zone = "Europe/Prague";
+              time_zone = config.time.timeZone;
               latitude = 50.022414337137704;
               longitude = 14.402442466652143;
             };

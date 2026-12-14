@@ -49,7 +49,7 @@
           ];
 
           environment = {
-            "TZ" = "Europe/Prague";
+            "TZ" = config.time.timeZone;
             "PUID" = uid;
             "PGID" = "994"; # multimedia group
             "NVIDIA_DRIVER_CAPABILITIES" = "compute,video,utility";

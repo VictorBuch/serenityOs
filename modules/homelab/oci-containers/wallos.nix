@@ -42,7 +42,7 @@
             "/home/${user.userName}/wallos/logos:/var/www/html/images/uploads/logos"
           ];
           environment = {
-            TZ = "Europe/Prague";
+            TZ = config.time.timeZone;
           };
           # Let the container run as root (default) - it needs this for initial setup
           # The container will drop privileges internally after setup if needed

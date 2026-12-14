@@ -77,7 +77,7 @@
           environment = {
             NODE_ENV = "production";
             PORT = "3000";
-            TZ = "Europe/Copenhagen";
+            TZ = config.time.timeZone;
             APP_URL = records.trek.url;
             ALLOWED_ORIGINS = records.trek.url;
             FORCE_HTTPS = "true";

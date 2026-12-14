@@ -81,7 +81,7 @@
                 PF_ENABLED = "true";
                 DNS = "pia";
                 LOG_LEVEL = "info";
-                TZ = "Europe/Copenhagen";
+                TZ = config.time.timeZone;
               };
 
               environmentFiles = [
@@ -113,7 +113,7 @@
               environment = {
                 PUID = "1000";
                 PGID = "994";
-                TZ = "Europe/Copenhagen";
+                TZ = config.time.timeZone;
                 # Must match pia-tun's published container port (see ports above).
                 WEBUI_PORT = "8080";
               };
@@ -203,7 +203,7 @@
               ];
 
               environment = {
-                TZ = "Europe/Copenhagen";
+                TZ = config.time.timeZone;
                 QUI__LOG_LEVEL = "info";
 
                 # OIDC via pocket-id. Client ID/secret come from sops via environmentFiles.
@@ -280,7 +280,7 @@
               ];
 
               environment = {
-                TZ = "Europe/Copenhagen";
+                TZ = config.time.timeZone;
                 MOUSEHOLE_ALLOWED_HOSTS = "${records.mousehole.subdomain}.${records.mousehole.domain}";
                 MOUSEHOLE_ALLOWED_ORIGINS = records.mousehole.url;
               };

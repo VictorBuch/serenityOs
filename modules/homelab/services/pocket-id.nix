@@ -59,7 +59,7 @@
             APP_URL = hl.records.pocket-id.url;
             TRUST_PROXY = true;
             PORT = toString hl.records.pocket-id.port;
-            TZ = "Europe/Copenhagen";
+            TZ = config.time.timeZone;
             # Analytics disabled by default for privacy
             ANALYTICS_DISABLED = true;
           };

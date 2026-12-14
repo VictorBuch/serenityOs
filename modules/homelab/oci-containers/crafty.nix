@@ -51,7 +51,7 @@
           pull = "always";
           autoStart = true;
           environment = {
-            TZ = "Europe/Copenhagen";
+            TZ = config.time.timeZone;
           };
           user = "${uid}:${user.group}";
           ports = [

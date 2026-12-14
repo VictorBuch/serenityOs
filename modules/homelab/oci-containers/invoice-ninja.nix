@@ -76,7 +76,7 @@
           exposure = "public";
           openFirewall = true;
           tile = {
-            title = "InvoicePlane";
+            title = "Invoice Ninja";
             icon = "sh:invoice-ninja";
             group = "productivity";
           };
@@ -204,7 +204,7 @@
           environment = {
             MYSQL_DATABASE = "ninja";
             MYSQL_USER = "ninja";
-            TZ = "Europe/Prague";
+            TZ = config.time.timeZone;
           };
           environmentFiles = [
             config.sops.templates."invoiceninja-db-env".path
@@ -260,7 +260,7 @@
             # Mail (log to file by default, configure later)
             MAIL_MAILER = "log";
 
-            TZ = "Europe/Prague";
+            TZ = config.time.timeZone;
           };
           environmentFiles = [
             config.sops.templates."invoiceninja-env".path

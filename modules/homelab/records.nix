@@ -90,6 +90,11 @@
               default = false;
               description = "Open `port` on the LAN firewall. Implied by exposure = lan.";
             };
+            geoBlock = mkOption {
+              type = types.bool;
+              default = config.domain == hl.domain;
+              description = "Deny edge requests from outside homelab.geoAllow. Off for other domains, whose users are not ours.";
+            };
             tile = mkOption {
               default = null;
               type = types.nullOr (
@@ -168,6 +173,14 @@
           type = types.attrsOf recordType;
           default = { };
           description = "Service Records, keyed by service name";
+        };
+        geoAllow = mkOption {
+          type = types.listOf types.str;
+          default = [
+            "DK"
+            "CZ"
+          ];
+          description = "ISO country codes allowed through Pangolin to geo-blocked records";
         };
         ports = mkOption {
           type = types.attrsOf (types.listOf types.port);

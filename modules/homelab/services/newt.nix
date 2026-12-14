@@ -29,6 +29,23 @@
           }
         ];
         auth.sso-enabled = r.exposure == "sso";
+        # pass hands the request on to normal auth; allow would skip SSO.
+        rules = lib.optionals r.geoBlock (
+          lib.imap1 (i: c: {
+            action = "pass";
+            match = "country";
+            value = c;
+            priority = i;
+          }) hl.geoAllow
+          ++ [
+            {
+              action = "deny";
+              match = "country";
+              value = "ALL";
+              priority = lib.length hl.geoAllow + 1;
+            }
+          ]
+        );
       };
 
       # Private resources bypass Caddy and hit the service port directly —

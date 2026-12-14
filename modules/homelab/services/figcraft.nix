@@ -19,6 +19,7 @@
       homelab.records.figcraft = {
         port = 47900;
         exposure = "public";
+        geoBlock = false;
       };
 
       environment.systemPackages = [ pkgs.figcraft-server ];

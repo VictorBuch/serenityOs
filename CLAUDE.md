@@ -161,7 +161,7 @@ The mal host runs as a homelab server with the following characteristics:
 **Important Service Management:**
 
 - Docker services run as systemd services with naming: `docker-<serviceName>`
-- **DO NOT** use `docker` or `podman` commands directly - they won't work
+- Inspect with `docker ps` / `docker logs`, but start, stop and restart through systemd (`docker run` changes are lost on the next switch)
 - Use systemd commands: `systemctl status docker-<service>`, `systemctl restart docker-<service>`
 - Services are declared in `modules/homelab/oci-containers/` and `modules/homelab/services/`
 

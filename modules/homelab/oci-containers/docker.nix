@@ -13,10 +13,6 @@
             flags = [ "--all" ];
             allVolumes.enable = true;
           };
-          rootless = {
-            enable = true;
-            setSocketVariable = true;
-          };
         };
         oci-containers.backend = "docker";
       };

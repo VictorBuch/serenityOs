@@ -16,7 +16,7 @@ The Mal server runs various services managed through NixOS modules:
 - **VPN/Networking**: Tailscale (secure mesh VPN, exit node)
 - **Reverse Proxy**: Caddy (HTTPS with Cloudflare certificates)
 - **Authentication**: Tinyauth, Pocket-ID
-- **Media**: Immich (photos), Jellyfin, Plex, Mealie (recipes)
+- **Media**: Immich (photos), Jellyfin, Mealie (recipes)
 - **Development**: Gitea (Git hosting with CI/CD)
 - **Monitoring**: Uptime Kuma, Glance Dashboard
 - **File Management**: copyparty (NAS UI + share links), Syncthing (two-way sync), Nextcloud (being retired)

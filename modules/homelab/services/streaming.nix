@@ -13,6 +13,7 @@
       user = config.user;
       uid = toString config.user.uid;
       records = config.homelab.records;
+      audiobookshelf = false;
     in
 
     {
@@ -66,20 +67,12 @@
           after = [ "mnt-pool.mount" ];
           requires = [ "mnt-pool.mount" ];
         };
-        systemd.services.audiobookshelf = {
-          after = [ "mnt-pool.mount" ];
-          requires = [ "mnt-pool.mount" ];
-        };
-        systemd.services.plex = {
+        systemd.services.audiobookshelf = lib.mkIf audiobookshelf {
           after = [ "mnt-pool.mount" ];
           requires = [ "mnt-pool.mount" ];
         };
 
         homelab.records = {
-          plex = {
-            port = 32400;
-            exposure = "public";
-          };
           jellyfin = {
             port = 8096;
             exposure = "public";
@@ -148,7 +141,7 @@
               group = "media";
             };
           };
-          audiobookshelf = {
+          audiobookshelf = lib.mkIf audiobookshelf {
             subdomain = "audiobooks";
             port = 8004;
             exposure = "public";
@@ -162,12 +155,6 @@
 
         # Streaming services
         services = {
-          plex = {
-            enable = true;
-            openFirewall = true;
-            user = "${user.userName}";
-            group = "multimedia";
-          };
           jellyfin = {
             # Listens on records.jellyfin.port; the module has no port option
             enable = true;
@@ -221,7 +208,7 @@
             group = "multimedia";
           };
           audiobookshelf = {
-            enable = true;
+            enable = audiobookshelf;
             package = pkgs.audiobookshelf;
             inherit (records.audiobookshelf) port;
             host = "127.0.0.1";

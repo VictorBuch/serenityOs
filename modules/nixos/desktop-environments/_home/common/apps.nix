@@ -74,13 +74,6 @@ in
       command = "herdr-app";
       windowIds = [ "herdr-app" ];
     };
-    figma = {
-      command = "figma-linux";
-      windowIds = [
-        "figma-linux"
-        "Figma"
-      ];
-    };
     obsidian = {
       command = "obsidian";
       windowIds = [

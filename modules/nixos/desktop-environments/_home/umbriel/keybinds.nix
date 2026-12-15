@@ -76,8 +76,8 @@ in
       regex = "herdr-app";
       command = "herdr-app";
     };
-    "Mod+3" = raise apps.obsidian;
-    "Mod+4" = raise apps.android-studio;
+    "Mod+3" = raise apps.linear;
+    "Mod+4" = raise apps.figma;
     "Mod+5" = raise apps.reaper;
     "Mod+6" = raise apps.davinci-resolve;
     "Mod+7" = raise apps.steam;

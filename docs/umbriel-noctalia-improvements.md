@@ -28,11 +28,9 @@ the Noctalia config is a live seam and hot-reloads).
     were blurred.
 - [x] **Noctalia settings window** floats at 1020×900 (window rule, from their
   example config).
-- [x] **Title bars on floating windows** (`match.is_floating = true`,
-  `title_bar = "forced"`). We ship `QT_WAYLAND_DISABLE_WINDOWDECORATION=1`, so
-  floating windows had no decorations at all; these get modifier-free dragging
-  and frame resizing. Scratchpads and dialogs float too, so they get bars as
-  well — revisit if that feels noisy.
+- **Title bars on floating windows**: tried, disliked, removed. Floating windows
+  now use `blur_optimized = false` so they blur the windows behind them, not
+  the wallpaper.
 - [x] **Keybinds** (`_home/umbriel/keybinds.nix`)
   - `Mod+Alt+Tab` → `noctalia msg window-switcher hold`: Noctalia's Alt+Tab
     overlay with live window previews, minimized-window tracking and
@@ -53,7 +51,8 @@ the Noctalia config is a live seam and hot-reloads).
 Umbriel parts need a rebuild; the Noctalia parts are live.
 
 - [x] **Workspace wipe**: `workspace_wipe` preset + `style = "reveal"`, replaces
-  the slide.
+  the slide. Own copy of the shader (`workspace-wipe.glsl`) with the direction
+  flipped: next enters from the bottom, previous from the top.
 - [x] **Drag physics**: windows bend while dragged, default tuning.
 - [x] **Dim unfocused** at 0.2.
 - [x] **Tiled edge resize**: drag tile edges, no modifier.

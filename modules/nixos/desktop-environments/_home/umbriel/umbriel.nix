@@ -51,11 +51,11 @@ in
     enable = true;
 
     settings = {
-      include = {
-        files = [
-          "${osConfig.programs.umbriel.package}/share/umbriel/effects/animation/workspace_wipe/effect.toml"
-        ];
-        optional.files = [ "noctalia.toml" ];
+      include.optional.files = [ "noctalia.toml" ];
+
+      effects.preset.workspace_wipe = {
+        kind = "animation";
+        shader = "${./workspace-wipe.glsl}";
       };
 
       animation = {
@@ -132,7 +132,7 @@ in
           }
           {
             match.is_floating = true;
-            title_bar = "forced";
+            blur_optimized = false;
           }
         ];
 

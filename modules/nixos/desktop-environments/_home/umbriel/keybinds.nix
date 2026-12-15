@@ -57,6 +57,8 @@ in
   programs.umbriel.settings.scratchpad = map (app: {
     name = app.command;
     spawn_when_empty = app.command;
+    capture_launches = false;
+    hide_when_empty = true;
   }) pads;
 
   programs.umbriel.settings.window_rule = map (app: {

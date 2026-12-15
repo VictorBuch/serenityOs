@@ -88,8 +88,9 @@ Window rules need a rebuild; the bar widgets are live.
 
 ### Input & windows
 
-- [ ] Scratchpad extras: `hide_when_empty`, `sticky = true`, `proportional_size`,
-  scratchpad border colors via `match.is_scratchpad`.
+- [x] Scratchpads: `capture_launches = false` (apps launched while a pad is open
+  no longer join it) and `hide_when_empty = true`. Skipped `sticky`,
+  `modal = false` and `proportional_size`.
 
 ## Noctalia — ideas not tried yet
 

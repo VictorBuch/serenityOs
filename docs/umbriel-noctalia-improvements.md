@@ -62,19 +62,20 @@ Umbriel parts need a rebuild; the Noctalia parts are live.
 Already defaults at this revision, nothing to set: `windows_minimize` scale 0.5,
 overview `titles` and `close_buttons`, `overview.spread.all_workspaces`.
 
+## Batch 3 — trying now
+
+Window rules need a rebuild; the bar widgets are live.
+
+- [x] **Bar widgets**: `keyboard_layout` (click cycles), `privacy` (only visible
+  while mic, camera or screen is captured), `cpu` gauge (hover lists the other
+  stats). Widget settings are in `config.toml`; placement is in the app-managed
+  `settings.toml`, set with `noctalia msg config-set bar.default.end "[...]"`.
+- [x] **Picture-in-picture**: bottom-right, pinned, does not take focus.
+- [x] **Steam notification toasts**: bottom-right corner, pinned, no focus.
+- [x] **Umbriel share picker and shortcut editor** float at a fixed size.
+- [x] **Panel opacity** 0.8: `transparency_mode = "soft"` (`glass` is 0.55).
+
 ## Umbriel — ideas not tried yet
-
-### Effects (all off by default; include preset then select by name)
-
-NixOS path for bundled presets: `/run/current-system/sw/share/umbriel/effects`.
-
-- [ ] `border/audio` — audio-reactive focused-window border; needs Noctalia's
-  Umbriel audio provider enabled in shell settings. Pair with a window rule
-  (`border_effect_unfocused = true`) for the music player.
-- [ ] `cursor/trail` (or `trail-path`, `glow`) — motion tail around the pointer.
-- [ ] `screen/vignette`, `window/scanlines` (per-app via window rules).
-- [ ] Border-effect keybinds if any of the above land: `effect-border-cycle`,
-  `effect-border-toggle`, `effect-border-reset`.
 
 ### Motion & feel
 
@@ -84,18 +85,11 @@ NixOS path for bundled presets: `/run/current-system/sw/share/umbriel/effects`.
   overview/spread. Try `overview_spread` (live window overview with workspace
   miniatures; drop cards to move them). Per-direction customizable; `"none"`
   everywhere passes swipes to the app.
-- [ ] Hot corners: `[hot_corners.top_left] enabled = true, delay_ms = 500,
-  action = "overview-open"`.
 
 ### Input & windows
 
-- [ ] `[input.mouse] scroll_button = "MouseBack"` (+ `scroll_button_lock`).
 - [ ] Scratchpad extras: `hide_when_empty`, `sticky = true`, `proportional_size`,
   scratchpad border colors via `match.is_scratchpad`.
-- [ ] Per-app window rules from their example config: `background_render` for
-  OBS, `windowed_fullscreen` for Firefox video, `block_capture` for private
-  apps, PiP rule anchored bottom-right, notification toasts pinned.
-- [ ] `shortcuts-inhibit-toggle` on a free key (VMs/games grabbing input).
 
 ## Noctalia — ideas not tried yet
 
@@ -103,10 +97,6 @@ Live seam: `dotfiles/.config/noctalia/config.toml` (hot-reloads).
 
 ### Visual
 
-- [ ] `[shell] corner_radius_scale = 2.0` — extra-rounded panels/widgets
-      (`0` = square).
-- [ ] `[bar.main] capsule = true` — pill-shaped widget clusters; optional
-      `capsule_border`.
 - [ ] Lockscreen `grace_period_seconds` for passwordless wake.
 - [ ] `[theme] pure_black_dark = true`; or try `wallpaper_scheme` variants
       (`m3-content`, `vibrant`, …) — theme is wallpaper-generated, so this
@@ -119,15 +109,9 @@ Live seam: `dotfiles/.config/noctalia/config.toml` (hot-reloads).
 - [ ] Night light + location: `[location] auto_locate = true` (or address) →
       `[nightlight]` on sunset/sunrise; optionally `[theme] mode = "auto"`.
 - [ ] Weather: `[weather] enabled = true` (+ bar widget, `effects = true`).
-- [ ] Calendar: `[calendar] enabled = true` + reminders (default 10-min lead,
-      all-day digest) → control-center events card.
-- [ ] `[brightness] enable_ddcutil = true` — brightness keys drive the external
-      monitor, not just defaults.
-- [ ] Audio: `enable_overdrive = true` (up to 150%), `enable_sounds = true`,
-      audio-visualizer bar widget (`spectrum_frame_rate`).
-- [ ] Bar widgets worth adding: `keyboard_layout` (layouts are cycled with
-      `Mod+Shift+Space`), `caffeine`, `sysmon`, `color-picker`, `privacy`,
-      `power-profile`.
+- [ ] Audio: `enable_overdrive = true` (up to 150%), `enable_sounds = true`.
+- [ ] More bar widgets: `caffeine` (already a control-center shortcut),
+      `color-picker`, `power-profile`.
 - [ ] Clipboard: `clipboard_history_max_entries`, `clipboard_auto_paste =
       "auto"`. Caveat: `clipboard_keep_from_closed_apps = true` (default) keeps
       items pasteable after the source app exits — can retain password-manager
@@ -137,18 +121,17 @@ Live seam: `dotfiles/.config/noctalia/config.toml` (hot-reloads).
       prompts (polkit agent is on).
 - [ ] Hooks (`[hooks]`): `wallpaper_changed`, `battery_percentage_changed`,
       `session_locked/unlocked`, `theme_mode_changed`.
-- [ ] Plugins: only davinci-convert is enabled; official-plugins has a screen
-      recorder (control-center shortcut + codec settings) etc. The module in
-      `_home/common/noctalia.nix` already wires plugin sources — extend
-      `plugins.enabled`.
-- [ ] Desktop widgets / lockscreen widgets (`[desktop_widgets]`,
-      `[lockscreen_widgets]`): clock etc. on a snap-to grid.
 
 ## Conflicts & skips
 
 - Zoom (`zoom-in/out`, example uses `Mod+Ctrl+Wheel`) conflicts with the
   column-move-to-workspace wheel binds — needs another modifier or a skip.
 - Dock: not wanted.
+- Offered 2026-12-15 and turned down: audio-reactive border, other bundled
+  effects, cursor trail, audio visualizer, hot corners, mouse scroll button,
+  shortcut-inhibit key, capsule bar and rounder panels, desktop widgets, screen
+  recorder plugin, calendar, ddcutil brightness, windowed fullscreen video,
+  `block_capture`.
 - Workspace-move-to-output / per-monitor bar overrides: single output until a
   second monitor appears.
 - `niri` seam still references Virtual-1 (`dotfiles/.config/niri/cfg/display.kdl`)

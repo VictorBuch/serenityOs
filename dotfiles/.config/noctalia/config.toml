@@ -1,6 +1,9 @@
 [shell]
 polkit_agent = true
 
+[shell.panel]
+transparency_mode = "soft"
+
 [theme]
 source = "wallpaper"
 
@@ -21,3 +24,15 @@ right = "panel-toggle control-center"
 [lockscreen]
 blurred_desktop = true
 transition = ["vortex", "honeycomb", "golden", "melt"]
+
+[widget.keyboard_layout]
+show_glyph = false
+hide_when_single_layout = true
+
+[widget.privacy]
+hide_inactive = true
+
+[widget.cpu]
+type = "sysmon"
+stat = "cpu_usage"
+show_value = false

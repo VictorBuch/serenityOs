@@ -65,7 +65,7 @@ let
         "audacity"
         "decent-sampler"
         "easyeffects"
-        "feedback"
+        # "feedback"
         "mass"
         "reaper"
         "sone"

@@ -867,6 +867,9 @@
                           "pocket-id/pocket-id"
                           "bookorbit/bookorbit"
                           "CodeWithCJ/SparkyFitness"
+                          "noctalia-dev/umbriel"
+                          "noctalia-dev/luciole"
+                          "noctalia-dev/noctalia"
                         ];
                       }
                     ];

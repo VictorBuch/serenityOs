@@ -12,7 +12,7 @@
       mkEndpoint = name: r: {
         name = if r.tile != null then r.tile.title else name;
         group = if r.tile != null then r.tile.group else "other";
-        url = r.upstream;
+        url = if name == "figcraft" then "tcp://${r.host}:${toString r.port}" else r.upstream;
         interval = "2m";
         # Status 0 (no connection) passes `< 500` on its own.
         conditions = [

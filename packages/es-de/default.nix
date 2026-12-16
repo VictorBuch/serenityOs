@@ -9,7 +9,7 @@ let
   version = "3.5.0";
 
   src = fetchurl {
-    url = "https://gitlab.com/es-de/emulationstation-de/-/package_files/357718352/download";
+    url = "https://packages.es-de.org/release/${version}/ES-DE_x64.AppImage";
     name = "ES-DE_x64-${version}.AppImage";
     hash = "sha256-q8KZmhI4X4V3W9P5hvqJHHa2nfN5H3wS5MeDzzw2MPU=";
   };

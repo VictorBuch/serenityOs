@@ -26,9 +26,9 @@ that would become a PR) **must** be done in a new jj change.
    Never create a change after the work is done — the description must reflect
    the work contained within that change.
 
-2. **Keep changes small.** Each jj change stays under ~150 changed lines
-   (generated files excluded). Bigger work becomes a stack of changes, shipped
-   as stacked PRs via `/stack-submit`.
+2. **Keep changes focused.** Each jj change holds one logical step; there is
+   no line limit. Bigger work becomes a stack of changes, shipped as stacked
+   PRs via `/stack-submit`.
 
 3. **Stop after each change** that touches core logic, and let me review it
    (`jj dft -r @`) before continuing — unless I said to run autonomously.

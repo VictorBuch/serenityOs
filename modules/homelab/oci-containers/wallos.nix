@@ -34,7 +34,7 @@
         ];
 
         virtualisation.oci-containers.containers.wallos = {
-          image = "bellamy/wallos:6.1.1";
+          image = "bellamy/wallos:6.2.0";
           ports = [ "${toString config.homelab.records.wallos.port}:80" ];
           volumes = [
             "/home/${user.userName}/wallos/db:/var/www/html/db"

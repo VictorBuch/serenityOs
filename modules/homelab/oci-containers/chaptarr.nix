@@ -32,7 +32,7 @@
         ];
 
         virtualisation.oci-containers.containers.chaptarr = {
-          image = "chaptarr/chaptarr:0.9.1001";
+          image = "chaptarr/chaptarr:0.9.1002";
           autoStart = true;
           environment = {
             PUID = uid;

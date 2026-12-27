@@ -1,4 +1,4 @@
-{ ... }:
+{ inputs, ... }:
 {
   flake.modules.nixos.homelab =
     {
@@ -11,6 +11,9 @@
       cfg = config.homelab.sparkyfitness;
       sf = config.services.sparkyfitness;
       record = config.homelab.records.sparkyfitness;
+      expiring = import ../../../overlays/expiring.nix { inherit lib; };
+      upstreamBackend =
+        inputs.sparkyfitness.packages.${pkgs.stdenv.hostPlatform.system}.sparkyfitness-server;
     in
     {
 
@@ -66,6 +69,22 @@
           database.package = pkgs.postgresql_17;
           nginx.enable = false;
           extraEnvironment.SPARKY_FITNESS_DISABLE_SIGNUP = "true";
+
+          # One brute-force vitest case (truncateJsonRecords: 2 x 1600 sets x 1501
+          # paddings) hardcodes a 30s timeout and times out when mal is busy, failing
+          # the build. Give it 5 minutes; the rest of the suite still runs.
+          backendPackage = lib.mkForce (
+            expiring.onBump upstreamBackend "1.14.1"
+              "check whether toolResultTruncation.test.ts still needs the longer timeout"
+              (
+                upstreamBackend.overrideAttrs (old: {
+                  postPatch = (old.postPatch or "") + ''
+                    substituteInPlace SparkyFitnessServer/tests/toolResultTruncation.test.ts \
+                      --replace-fail "    30_000" "    300_000"
+                  '';
+                })
+              )
+          );
         };
 
         services.postgresql.package = lib.mkForce sf.database.package;

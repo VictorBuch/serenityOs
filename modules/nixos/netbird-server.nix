@@ -45,6 +45,27 @@
           };
         };
       };
+
+      # Prints a consistent copy of the databases while the server keeps running.
+      # access_logs.db is left out: large, and worth nothing after a restore.
+      snapshot = pkgs.writeShellApplication {
+        name = "netbird-snapshot";
+        runtimeInputs = with pkgs; [
+          coreutils
+          gnutar
+          gzip
+          sqlite
+        ];
+        text = ''
+          umask 077
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          for db in store idp events; do
+            sqlite3 -cmd '.timeout 10000' "/var/lib/netbird/$db.db" ".backup '$tmp/$db.db'"
+          done
+          tar -C "$tmp" -cz .
+        '';
+      };
     in
     {
       sops.secrets = {
@@ -65,6 +86,13 @@
       users.users.netbird-server = {
         isSystemUser = true;
         group = "netbird-server";
+        # mal logs in as this user for the nightly backup
+        # (modules/homelab/netbird-backup.nix). The key runs the snapshot and
+        # nothing else, whatever command the client asks for.
+        shell = pkgs.bashInteractive;
+        openssh.authorizedKeys.keys = [
+          ''restrict,command="${pkgs.lib.getExe snapshot}" ${pkgs.lib.trim (builtins.readFile ./netbird-backup.pub)}''
+        ];
       };
 
       systemd.services.netbird-server = {

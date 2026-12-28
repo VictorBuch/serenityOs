@@ -4,8 +4,8 @@ Moves the homelab from Pangolin (wash) and Tailscale (mal) to NetBird, side by
 side. The reasons are in
 [ADR 0001](adr/0001-netbird-replaces-pangolin-and-tailscale.md).
 
-**Status:** Phase 0 finished on 2026-12-28. Phase 1 is live on wash since 2026-12-28,
-except for the off-site backup. Facts marked *(tested)* were seen on NetBird 0.83.2,
+**Status:** Phase 0 finished on 2026-12-28. Phase 1 is finished and live since 2026-12-28.
+Phase 2 has not started. Facts marked *(tested)* were seen on NetBird 0.83.2,
 which `flake.lock` pins, and on 0.85.2; the rest come from the docs and
 source.
 
@@ -197,13 +197,32 @@ existing wildcard certificate. The proxy's own certificate waits for Phase 4.
    outside.
 4. In the dashboard: set the address range to `10.77.0.0/16`, delete the "Default"
    policy, and attach Pocket-ID.
-5. Back up `/var/lib/netbird` off wash. Peers and accounts live only there. Not
-   written yet: mal needs a way to fetch it.
+5. Back up `/var/lib/netbird` off wash, where peers and accounts otherwise live
+   alone. mal fetches it every night at 01:30 into `/mnt/pool/backups/netbird` and
+   keeps 30 days (`modules/homelab/netbird-backup.nix`). First copy made on
+   2026-12-28.
 
 **Done when:** both logins work, the backup login works with Pocket-ID unreachable,
 and Pangolin's sites still load. Met on 2026-12-28: with the tunnel to mal cut, the
-server restarted in 30 s twice and the backup admin got in. Only step 5 is left.
+server restarted in 30 s twice and the backup admin got in.
 **Undo:** remove `netbird-server` from wash's `features`.
+
+### Restoring NetBird
+
+*(tested)* On a wash that runs the same config, with a copy of the newest backup from
+mal at `/tmp/netbird.tar.gz`, in a root `bash`:
+
+```bash
+systemctl stop netbird-server
+rm -f /var/lib/netbird/*.db*
+tar -C /var/lib/netbird -xzf /tmp/netbird.tar.gz
+chown -R netbird-server: /var/lib/netbird && chmod 700 /var/lib/netbird
+systemctl start netbird-server
+rm /tmp/netbird.tar.gz
+```
+
+The copy only works with the `netbird/store_key` it was made with, from
+`secrets/vps.yaml`. Never replace that key.
 
 ## Phase 2: mal joins, sync goes live
 

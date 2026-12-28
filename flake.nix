@@ -84,6 +84,9 @@
     # Wine 9.22+ has GUI issues: https://github.com/robbert-vdh/yabridge/issues/382
     nixpkgs-wine920.url = "github:nixos/nixpkgs/c792c60b8a97daa7efe41a6e4954497ae410e0c1";
 
+    # Pinned nixpkgs for Mealie 3.33.0 alone, see overlays/default.nix
+    nixpkgs-mealie.url = "github:nixos/nixpkgs/08188e72276848880a783b2a36619fe3766f3173";
+
     # Realtime audio tuning (threadirqs, IRQ priorities, rlimits).
     # Used by modules/nixos/system/audio-performance.nix WITHOUT its realtime kernel --
     # the stock kernel plus threadirqs is enough for REAPER at a 128-frame quantum.

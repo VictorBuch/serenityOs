@@ -1,0 +1,263 @@
+# netbird-sync against a real NetBird server, with fake hosts, a private CA and
+# local DNS. mal imports the real modules, so the generated state is tested too.
+{ pkgs }:
+let
+  inherit (pkgs) lib;
+  domain = "victorbuch.test";
+
+  # Node numbers follow the alphabetical order of the machine names.
+  ip = {
+    inet = "192.168.1.2";
+    malLan = "192.168.2.3";
+    nas = "192.168.2.4";
+    wash = "192.168.1.6";
+    website = "203.0.113.80"; # reachable only from mal: proves the exit node
+  };
+
+  certs = pkgs.runCommand "test-certs" { nativeBuildInputs = [ pkgs.openssl ]; } ''
+    mkdir $out; cd $out
+    openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=Test CA" -keyout ca.key -out ca.crt \
+      -addext keyUsage=critical,keyCertSign,cRLSign # Python insists on it
+    openssl req -newkey rsa:2048 -nodes -subj "/CN=x" -keyout w.key -out w.csr
+    openssl x509 -req -in w.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 3650 \
+      -extfile <(printf 'subjectAltName=DNS:*.${domain}\nauthorityKeyIdentifier=keyid\n') -out w.crt
+    chmod a+r *
+  '';
+
+  device = {
+    services.netbird.clients.nb = {
+      port = 51820;
+      hardened = false;
+      config.ManagementURL = {
+        Scheme = "https";
+        Host = "netbird.${domain}:443";
+      };
+    };
+    services.resolved.enable = true;
+    services.resolved.settings.Resolve.DNS = ip.inet;
+    environment.etc."resolv.conf".text = lib.mkForce null;
+    environment.etc."resolv.conf".source = lib.mkForce "/run/systemd/resolve/stub-resolv.conf";
+  };
+
+  site = name: {
+    enable = true;
+    virtualHosts."http://".extraConfig = "respond ${name}";
+  };
+in
+pkgs.testers.runNixOSTest {
+  name = "netbird-sync";
+  skipTypeCheck = true;
+  skipLint = true;
+  testScript = builtins.readFile ./test.py;
+
+  containerDefaults = {
+    security.pki.certificateFiles = [ "${certs}/ca.crt" ];
+    networking = {
+      resolvconf.enable = lib.mkDefault false;
+      useDHCP = false;
+      useHostResolvConf = false;
+      firewall.enable = lib.mkDefault false;
+    };
+    virtualisation.vlans = lib.mkDefault [ 1 ];
+    virtualisation.systemd-nspawn.options = [
+      "--capability=CAP_NET_ADMIN,CAP_NET_RAW,CAP_SYS_ADMIN"
+      "--bind=/dev/net/tun"
+    ];
+    environment.etc."resolv.conf".text = lib.mkDefault "nameserver ${ip.inet}\n";
+    environment.systemPackages = with pkgs; [
+      curl
+      jq
+      netcat-openbsd
+    ];
+  };
+
+  containers = {
+    # The public internet: DNS, and a website only mal can route to.
+    inet = {
+      networking.interfaces.eth1.ipv4.addresses = [
+        {
+          address = ip.website;
+          prefixLength = 32;
+        }
+      ];
+      services.dnsmasq = {
+        enable = true;
+        resolveLocalQueries = false;
+        settings = {
+          no-resolv = true;
+          no-hosts = true;
+          log-queries = true; # shows which machine asked for which name
+          address = [ "/example/${ip.website}" ];
+          host-record = [ "netbird.${domain},${ip.wash}" ];
+        };
+      };
+      services.caddy = site "website";
+    };
+
+    wash = {
+      environment.systemPackages = [ pkgs.netbird-combined ];
+      systemd.services.netbird-server = {
+        wantedBy = [ "multi-user.target" ];
+        after = [ "network-online.target" ];
+        wants = [ "network-online.target" ];
+        environment = {
+          NB_SETUP_PAT_ENABLED = "true";
+          NB_DISABLE_GEOLOCATION = "true";
+          NB_AUTH_SECRET = "relay-secret";
+          NB_STORE_ENCRYPTION_KEY = "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=";
+        };
+        serviceConfig = {
+          ExecStart = "${pkgs.netbird-combined}/bin/netbird-server --config ${
+            (pkgs.formats.json { }).generate "config.yaml" {
+              server = {
+                listenAddress = "127.0.0.1:8081";
+                exposedAddress = "https://netbird.${domain}:443";
+                stunPorts = [ 3478 ];
+                metricsPort = 9090;
+                healthcheckAddress = "127.0.0.1:9000";
+                logLevel = "info";
+                logFile = "console";
+                dataDir = "/var/lib/netbird/";
+                disableAnonymousMetrics = true;
+                disableGeoliteUpdate = true;
+                store.engine = "sqlite";
+                auth = {
+                  issuer = "https://netbird.${domain}/oauth2";
+                  dashboardRedirectURIs = [ "https://netbird.${domain}/nb-auth" ];
+                  cliRedirectURIs = [ "http://localhost:53000/" ];
+                };
+                reverseProxy.trustedHTTPProxies = [ "127.0.0.1/32" ];
+              };
+            }
+          }";
+          StateDirectory = "netbird";
+          Restart = "on-failure";
+          RestartSec = 2;
+        };
+      };
+      services.traefik = {
+        enable = true;
+        staticConfigOptions.entryPoints.websecure.address = ":443";
+        dynamicConfigOptions = {
+          tls.certificates = [
+            {
+              certFile = "${certs}/w.crt";
+              keyFile = "${certs}/w.key";
+            }
+          ];
+          http = {
+            routers.grpc = {
+              entryPoints = [ "websecure" ];
+              rule = "Host(`netbird.${domain}`) && (PathPrefix(`/signalexchange.SignalExchange/`) || PathPrefix(`/management.ManagementService/`))";
+              service = "h2c";
+              tls = { };
+            };
+            routers.http = {
+              entryPoints = [ "websecure" ];
+              rule = "Host(`netbird.${domain}`)";
+              service = "http";
+              tls = { };
+            };
+            services.h2c.loadBalancer.servers = [ { url = "h2c://127.0.0.1:8081"; } ];
+            services.http.loadBalancer.servers = [ { url = "http://127.0.0.1:8081"; } ];
+          };
+        };
+      };
+    };
+
+    mal = {
+      imports = [
+        ./sops-stub.nix
+        (import ../../../facts.nix).flake.modules.nixos.homelab-facts
+        (import ../../../records.nix).flake.modules.nixos.homelab
+        (import ../../netbird.nix).flake.modules.nixos.homelab
+      ];
+      homelab = {
+        inherit domain;
+        smoothlessDomain = "smoothless.test";
+        nixosIp = ip.malLan;
+        netbird.routeLan = "192.168.2.0/24";
+        netbird.exitNode = [
+          "admins"
+          "family"
+        ];
+        records.one.port = 7001;
+        records.two = {
+          port = 7002;
+          domain = "smoothless.test";
+        };
+      };
+
+      virtualisation.vlans = [
+        1
+        2
+      ];
+      networking.interfaces.eth1.ipv4.routes = [
+        {
+          address = "203.0.113.0";
+          prefixLength = 24;
+          via = ip.inet;
+        }
+      ];
+      networking.interfaces.eth2.ipv4.routes = [
+        {
+          address = "172.18.0.0";
+          prefixLength = 16;
+          via = ip.nas;
+        }
+      ];
+      environment.etc."resolv.conf".text = "nameserver 127.0.0.1\n";
+      # eth1 stands in for the home router's WAN side: nothing gets in.
+      networking.firewall = {
+        enable = true;
+        extraCommands = "iptables -I nixos-fw 1 -i eth1 -p tcp --syn -j DROP";
+      };
+      services.openssh.enable = true;
+      # As in storage.nix, but printing the message instead of sending it.
+      systemd.services."ntfy-job@" = {
+        path = [ pkgs.jq ];
+        environment.DRY_RUN = "1";
+        environment.JOB_UNIT = "%i";
+        script = builtins.readFile ../../../ntfy-job.sh;
+        serviceConfig.Type = "oneshot";
+      };
+      # AdGuard's part.
+      services.dnsmasq = {
+        enable = true;
+        resolveLocalQueries = false;
+        settings = {
+          no-resolv = true;
+          no-hosts = true;
+          server = [ ip.inet ];
+          address = [
+            "/${domain}/${ip.malLan}"
+            "/netbird.${domain}/${ip.wash}"
+            "/smoothless.test/${ip.malLan}"
+          ];
+        };
+      };
+      services.caddy = {
+        enable = true;
+        virtualHosts."https://".extraConfig = ''
+          tls ${certs}/w.crt ${certs}/w.key
+          respond service
+        '';
+      };
+    };
+
+    nas = {
+      virtualisation.vlans = [ 2 ];
+      # Doubles as a Docker container on mal.
+      networking.interfaces.eth1.ipv4.addresses = [
+        {
+          address = "172.18.0.2";
+          prefixLength = 32;
+        }
+      ];
+      services.caddy = site "nas";
+    };
+
+    owner = device;
+    family = device;
+  };
+}

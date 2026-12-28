@@ -1,0 +1,194 @@
+import json, re, shlex, time
+
+DOMAIN = "victorbuch.test"
+MALLAN, NAS, CONTAINER, WEBSITE = "192.168.2.3", "192.168.2.4", "172.18.0.2", "203.0.113.80"
+
+results = []
+def check(label, ok, info=""):
+    results.append(bool(ok))
+    print("PASS" if ok else "FAIL", label, "" if ok else info)
+
+def sh(m, cmd, t=60):
+    code, out = m.execute(f"timeout {t} bash -c {shlex.quote(cmd)} 2>&1")
+    return code, out.strip()
+
+def api(method, path, body=None, token=None):
+    """The test's own view of NetBird, as the owner."""
+    d = f"-H 'Content-Type: application/json' -d {shlex.quote(json.dumps(body))}" if body is not None else ""
+    _, out = sh(wash, f"curl -sS -w '\\n%{{http_code}}' -X {method} -H 'Authorization: Token {token or OWNER}' {d} http://127.0.0.1:8081/api/{path}")
+    text, _, code = out.rpartition("\n")
+    if not code.startswith("2"):
+        print(f"API {method} {path} -> {code} {text}")
+    return json.loads(text) if text else None
+
+def join(m, key):
+    for _ in range(6):  # a client that dialled before the server was up can fail its first try
+        sh(m, f"netbird-nb up --setup-key {key}")
+        if "Management: Connected" in sh(m, "netbird-nb status -d")[1]:
+            return True
+        time.sleep(5)
+    return False
+
+def sync(args="", state=None, token=None):
+    extra = (f"--state {state} " if state else "") + (f"--token-file {token} " if token else "")
+    code, out = sh(mal, f"netbird-sync {extra}{args}")
+    print(f"[sync {args}] exit {code}\n{out}\n")
+    return code, out
+
+def edited(jq):
+    """The state with a change, as if the Nix config had changed."""
+    sh(mal, f"jq {shlex.quote(jq)} $(grep -o '/nix/store/[^ ]*netbird-sync.json' $(command -v netbird-sync)) > /tmp/state.json")
+    return "/tmp/state.json"
+
+def named(path): return {o.get("name") or o["network_id"]: o for o in api("GET", path)}
+def ours():
+    return sorted(f"{p}/{n}" for p in ("groups", "networks", "policies", "dns/nameservers", "routes")
+                  for n in named(p) if n.startswith("nix-"))
+def events(): return len(api("GET", "events/audit"))
+def tcp(m, host, port): return any(m.execute(f"timeout 6 nc -z -w 4 {host} {port}")[0] == 0 for _ in range(2))
+
+start_all()
+for _ in range(60):
+    if wash.execute("curl -sf http://127.0.0.1:8081/api/instance")[0] == 0: break
+    time.sleep(1)
+OWNER = ""
+OWNER = api("POST", "setup", dict(email="a@b.test", password="Some-Password1!", name="A", create_pat=True, pat_expire_in=365))["personal_access_token"]
+for p in api("GET", "policies"): api("DELETE", f"policies/{p['id']}")
+
+# The sync gets a service user that can change networks but not people or settings.
+bot = api("POST", "users", dict(name="sync", role="network_admin", auto_groups=[], is_service_user=True))["id"]
+def token(name, days, file):
+    t = api("POST", f"users/{bot}/tokens", dict(name=name, expires_in=days))
+    sh(mal, f"mkdir -p /run/secrets/netbird; umask 077; echo {t['plain_token']} > {file}; chown netbird-sync {file}")
+    return t["personal_access_token"]["id"]
+token("year", 365, "/run/secrets/netbird/sync_token")
+
+# --- before mal has joined
+before = events()
+code, out = sync("--dry-run")
+check("a dry run works before mal joins", code == 0 and "+ create policies nix-family-no-private" in out and "not joined" in out)
+check("a dry run changes nothing", ours() == [] and events() == before)
+code, out = sync()
+check("a real run without mal is refused and changes nothing", code != 0 and ours() == [])
+
+def key(name, groups): return api("POST", "setup-keys", dict(name=name, type="one-off", expires_in=86400, auto_groups=groups, usage_limit=1))["key"]
+def connected(): return "Management: Connected" in sh(mal, "netbird status -d")[1]
+sh(mal, f"umask 077; echo {key('mal', [])} > /run/secrets/netbird/setup_key; systemctl restart netbird-login", 200)
+for _ in range(20):
+    if connected(): break
+    time.sleep(1)
+check("mal joins by itself with its setup key", connected(), sh(mal, "journalctl -u netbird -u netbird-login -o cat --no-pager | tail -20")[1])
+MESH = api("GET", "peers")[0]["ip"]
+
+# --- account settings the sync relies on
+def settings(**kw):
+    account = api("GET", "accounts")[0]
+    api("PUT", f"accounts/{account['id']}", dict(settings={**account["settings"], **kw}))
+code, out = sync()
+check("refused while the address range differs", code != 0 and "address range" in out and ours() == [])
+settings(network_range="10.77.0.0/16"); time.sleep(10)
+MESH = api("GET", "peers")[0]["ip"]
+print("mal is", MESH, "ipv6 groups:", api("GET", "accounts")[0]["settings"].get("ipv6_enabled_groups"))
+code, out = sync()
+check("refused while family gets IPv6", code != 0 and "IPv6 is on for All" in out and ours() == [])
+settings(ipv6_enabled_groups=[])
+
+# --- applying
+api("POST", "groups", dict(name="by-hand"))
+unit = lambda: sh(mal, "systemctl start netbird-sync", 200)[0]
+report = lambda: sh(mal, "sleep 3; journalctl -u 'ntfy-job@*' -o cat --no-pager | grep -E '^netbird-sync(:| f)' | tail -1")[1]
+code = unit()
+check("the unit's first run applies everything", code == 0 and len(ours()) == 16, sh(mal, "journalctl -u netbird-sync -o cat --no-pager | tail -30")[1])
+check("a clean run is not reported", report() == "netbird-sync: clean run, nothing sent", report())
+before = events()
+code, out = sync()
+check("a second run changes nothing", code == 0 and "nothing to change" in out and events() == before)
+
+sh(mal, "systemctl restart netbird netbird-login", 200); time.sleep(10)
+check("mal reconnects after a restart, the one-off key being used up", connected() and api("GET", "peers")[0]["ip"] == MESH and len(api("GET", "peers")) == 1)
+check("NetBird leaves port 53 on mal alone", "netbird" not in sh(mal, "ss -lunp | grep ':53 '")[1] and sh(mal, "systemctl restart dnsmasq && getent hosts app.victorbuch.test")[0] == 0)
+
+G = {n: g["id"] for n, g in named("groups").items()}
+check("devices join", join(owner, key("a", [G["nix-admins"]])) and join(family, key("f", [G["nix-family"]])))
+before = events()
+code, out = sync()
+check("devices joining is not a difference", "nothing to change" in out and events() == before)
+check("members stay in their groups", named("groups")["nix-family"]["peers_count"] == 1 and named("groups")["nix-admins"]["peers_count"] == 1)
+
+# --- what the generated rules allow
+time.sleep(15)
+check("the exit node is off until chosen", not tcp(owner, WEBSITE, 80) and not tcp(family, WEBSITE, 80))
+for m in (owner, family): print(sh(m, "netbird-nb networks select nix-exit-node; netbird-nb networks list")[1])
+time.sleep(8)
+def access(when):
+    for m in (owner, family):
+        check(f"{m.name}: exit node, {when}", tcp(m, WEBSITE, 80))
+        for host in (f"app.{DOMAIN}", "app.smoothless.test"):
+            check(f"{m.name}: {host}, {when}", "service" in sh(m, f"curl -sSk -m 15 https://{host}")[1])
+    places = [("nas", NAS, 80), ("container", CONTAINER, 80), ("ssh mesh", MESH, 22), ("ssh lan", MALLAN, 22), ("caddy http", MESH, 80)]
+    bad = [n for n, h, p in places if tcp(family, h, p)]
+    check(f"family reaches nothing else, {when}", not bad, bad)
+    check(f"admins reach the LAN and SSH, {when}", tcp(owner, NAS, 80) and tcp(owner, MESH, 22))
+access("fresh")
+
+def asked(m, name):
+    sh(m, f"getent ahostsv4 {name}"); time.sleep(1)
+    return set(re.findall(r"query\[A+\] " + re.escape(name) + r" from (\S+)", sh(inet, "journalctl -u dnsmasq --no-pager -o cat")[1]))
+check("all DNS of admins goes through mal", asked(owner, "a.example") == {"192.168.1.3"})
+check("other DNS of family stays local", asked(family, "f.example") == {"192.168.1.1"})
+
+# --- repairing changes made by hand
+api("DELETE", f"policies/{named('policies')['nix-family-no-private']['id']}")
+api("PUT", f"groups/{G['nix-servers']}", dict(name="nix-servers", peers=[p["id"] for p in api("GET", "peers")]))
+p = named("policies")["nix-family-caddy"]; r = p["rules"][0]
+api("PUT", f"policies/{p['id']}", dict(name=p["name"], enabled=True, rules=[dict(name=r["name"], enabled=True, action="accept",
+    bidirectional=False, protocol="all", sources=[G["nix-family"]], destinations=[G["nix-servers"]])]))
+api("POST", "policies", dict(name="by-hand", enabled=True, rules=[dict(name="x", enabled=True, action="accept",
+    bidirectional=False, protocol="tcp", ports=["1"], sources=[G["by-hand"]], destinations=[G["by-hand"]])]))
+time.sleep(8)
+check("(the changes by hand did open mal's SSH and the LAN)", tcp(family, MESH, 22) and tcp(family, NAS, 80))
+code, out = sync("--dry-run")
+check("the dry run names all three", "+ create policies nix-family-no-private" in out and "~ change groups nix-servers" in out and "~ change policies nix-family-caddy" in out and 'protocol: "all" -> "tcp"' in out and "3 changes" in out)
+code, out = sync()
+check("they are repaired", code == 0 and "nothing to change" in sync()[1])
+check("what is not ours stays, and is mentioned", "by-hand" in named("policies") and "by-hand" in named("groups") and "'by-hand' is not from Nix" in out)
+time.sleep(8)
+access("repaired")
+
+# --- removing things from the config
+code, out = sync(state=edited(".routes = {}"))
+time.sleep(8)
+check("without the exit node its route is gone", code == 0 and not api("GET", "routes") and not tcp(family, WEBSITE, 80))
+sync()
+check("and it comes back", "routes/nix-exit-node" in ours())
+
+before, count = ours(), events()
+def refused(label, word, **kw):
+    code, out = sync(**kw)
+    check(f"refused, nothing changed: {label}", code != 0 and word in out and ours() == before and events() == count, out)
+refused("no records", "Service Records empty", state=edited(".nameservers.home.domains = []"))
+refused("an empty state", "lists no", state=edited(".groups = {} | .policies = {} | .networks = {} | .nameservers = {} | .routes = {}"))
+fewer = '.routes = {} | del(.networks.home.resources.lan) | .policies |= with_entries(select(.key | startswith("admins")))'
+refused("many deletions at once", "--allow-deletes", state=edited(fewer))
+sh(mal, "echo nbp_wrong > /run/wrong")
+refused("a bad token", "401", token="/run/wrong")
+sh(wash, "systemctl stop netbird-server")
+code, out = sync()
+check("an unreachable server fails the run", code != 0 and "refused" in out)
+check("the unit fails with it, and that is reported", unit() != 0 and report() == "netbird-sync failed (exit-code, status 1)", report())
+sh(wash, "systemctl start netbird-server"); time.sleep(10)
+check("no traceback anywhere", "Traceback" not in out)
+code, out = sync("--allow-deletes", state=edited(fewer))
+check("--allow-deletes lets it through", code == 0 and "policies/nix-family-dns" not in ours())
+code, out = sync()
+check("and the full config returns", code == 0 and ours() == before)
+
+# --- token about to expire
+check("no warning with a year left", "warning" not in out)
+token("month", 20, "/run/secrets/netbird/sync_token")
+code, out = sync()
+check("a warning with under 30 days left", code == 0 and re.search(r"warning: .* expires in (19|20) days", out))
+check("which is reported too", unit() == 0 and report() == "netbird-sync finished with warnings", report())
+
+print("ALL PASS" if all(results) else f"{results.count(False)} FAILED", len(results))
+assert all(results)

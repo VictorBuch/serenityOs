@@ -5,7 +5,7 @@ side. The reasons are in
 [ADR 0001](adr/0001-netbird-replaces-pangolin-and-tailscale.md).
 
 **Status:** Phase 0 finished on 2026-12-28. Phase 1 is finished and live since 2026-12-28.
-Phase 2 has not started. Facts marked *(tested)* were seen on NetBird 0.83.2,
+Phase 2: the sync is written and tested (step 1); nothing is applied yet. Facts marked *(tested)* were seen on NetBird 0.83.2,
 which `flake.lock` pins, and on 0.85.2; the rest come from the docs and
 source.
 
@@ -32,7 +32,7 @@ Your devices ══ mesh ══▶ mal: AdGuard (names), Caddy :443, SSH, LAN, e
 | File                                     | Aspect           | Hosts        | Owns                                                                |
 | ---------------------------------------- | ---------------- | ------------ | ------------------------------------------------------------------- |
 | `modules/nixos/netbird-server.nix`       | `netbird-server` | wash         | Combined server, dashboard, proxy, certificate, Traefik passthrough |
-| `modules/homelab/services/netbird.nix`   | `homelab`        | mal          | mal's peer, SSH, and the sync from `homelab.records`                |
+| `modules/homelab/services/netbird.nix`   | `homelab`        | mal          | mal's peer, SSH (still to do), and the sync from `homelab.records`    |
 | `modules/apps/utilities/netbird.nix`     | `netbird`        | jayne, inara | GUI client: NixOS module on jayne, Homebrew cask on inara           |
 
 A service module needs no NetBird settings. Its `homelab.records.<name>` entry
@@ -42,20 +42,25 @@ already says enough. The few options are:
 homelab.netbird = {
   range = "10.77.0.0/16";          # mesh addresses, see "Address range"
   routeLan = "192.168.0.0/24";     # reachable by admins
-  exitNode = true;
+  exitNode = [ "admins" ];         # add "family" once decided
 };
 ```
 
 ### Sync rules
 
 - Shows its plan before applying it, and has a dry-run mode.
-- Creates, updates and deletes only objects it owns, marked by a name prefix.
-  People are managed only if they are in `family`. It never touches peers or
-  the backup admin.
-- Refuses to run when the generated config is empty, or when it would delete an
-  unusually large share of its objects.
+- Creates, updates and deletes only objects it owns, marked by the name prefix
+  `nix-`. It never touches people, peers or account settings: a person's group is
+  set in the dashboard, as an auto-assigned group.
+- Refuses to run when the generated config is empty, when it would delete more than
+  a quarter of its objects (`--allow-deletes` overrides that), when the address
+  range differs, or when IPv6 is on for anyone but `admins`.
 - A failure leaves the running setup alone and fails the systemd unit.
-- Warns when its API token has under 30 days left.
+- Warns when its API token has under 30 days left. The token belongs to a service
+  user with the role `network_admin`, which cannot change people or settings.
+
+The code is `modules/homelab/services/_netbird/sync.py`; `test/run.sh` beside it
+runs it against a real server in containers.
 
 ### Secrets
 
@@ -64,7 +69,7 @@ The repo is public, so names and emails are secrets too.
 | File                   | New secrets                                                                                        |
 | ---------------------- | -------------------------------------------------------------------------------------------------- |
 | `secrets/vps.yaml`     | relay secret, store encryption key, session cookie key, proxy token, CrowdSec API key              |
-| `secrets/secrets.yaml` | sync API token, mal's setup key, Pocket-ID client id and secret, list of family names and emails   |
+| `secrets/secrets.yaml` | sync API token, mal's setup key, Pocket-ID client id and secret                                    |
 
 The backup admin's password goes in Vaultwarden **and** somewhere offline, because
 Vaultwarden runs on mal.
@@ -93,7 +98,8 @@ Vaultwarden runs on mal.
   everything" rule, which lets `family` reach the LAN and mal's containers. A
   `drop` policy from `family` to `192.168.0.0/24` and `172.16.0.0/12` closes that.
   The exit node also covers IPv6, which that policy does not: keep IPv6 off for
-  `family`, or add the IPv6 ranges.
+  `family`, or add the IPv6 ranges. A new NetBird account has IPv6 on for everyone
+  *(tested)*, so switch it off in the dashboard; the sync refuses to run until then.
 - **Names point at mal's LAN address** *(tested)*. AdGuard answers `192.168.0.243`,
   which mesh devices cannot reach by default. Add that one address as a network
   resource, open to `family` on TCP 443, and the same URLs work everywhere.
@@ -139,6 +145,9 @@ Vaultwarden runs on mal.
   that Phase 0 used.
 - **Traefik belongs to the Pangolin module.** Removing Pangolin removes Traefik's
   setup as well, so Phase 5 must supply our own.
+- **NetBird's DNS on mal would block AdGuard.** The client serves DNS on port 53 of
+  its mesh address. Started before AdGuard at boot, it would keep AdGuard from
+  binding. `DisableDNS` is set on mal.
 - **Version drift.** Homebrew upgrades inara's client on every activation, so it
   will run ahead of the server version in `flake.lock`.
 
@@ -226,8 +235,17 @@ The copy only works with the `netbird/store_key` it was made with, from
 
 ## Phase 2: mal joins, sync goes live
 
-1. Write the sync with its VM test. A second run must change nothing.
-2. Join mal with a setup key. Tailscale stays on.
+1. Write the sync with its VM test. A second run must change nothing. Done.
+   To read its plan before mal joins, on any machine with this repo and a token in
+   a file (both lines work in nushell and bash):
+
+   ```bash
+   nix eval --json .#nixosConfigurations.mal.config.homelab.netbird.state | tee /tmp/netbird-state.json
+   python3 modules/homelab/services/_netbird/sync.py --dry-run --token-file <file> --state /tmp/netbird-state.json
+   ```
+2. Switch mal. It joins with its setup key, and the `netbird-sync` unit applies the
+   plan on every switch and boot, and daily at 06:30. Tailscale stays on.
+   Written and tested, not yet switched.
 3. Sync groups, access rules, the LAN route, mal's own LAN address, the exit node,
    the `family` drop policy, DNS for both domains, and all DNS through AdGuard for
    `admins`. Create the drop policy before the exit node. Run dry first and read the plan.

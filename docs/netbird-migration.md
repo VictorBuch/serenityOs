@@ -5,7 +5,7 @@ side. The reasons are in
 [ADR 0001](adr/0001-netbird-replaces-pangolin-and-tailscale.md).
 
 **Status:** Phase 0 finished on 2026-12-28. Phase 1 is finished and live since 2026-12-28.
-Phase 2: mal has joined and the sync is live; steps 4 and 5 and the final checks remain. Facts marked *(tested)* were seen on NetBird 0.83.2,
+Phase 2: mal has joined and the sync is live; step 4 still has to be switched on mal. Facts marked *(tested)* were seen on NetBird 0.83.2,
 which `flake.lock` pins, and on 0.85.2; the rest come from the docs and
 source.
 
@@ -32,7 +32,7 @@ Your devices ══ mesh ══▶ mal: AdGuard (names), Caddy :443, SSH, LAN, e
 | File                                     | Aspect           | Hosts        | Owns                                                                |
 | ---------------------------------------- | ---------------- | ------------ | ------------------------------------------------------------------- |
 | `modules/nixos/netbird-server.nix`       | `netbird-server` | wash         | Combined server, dashboard, proxy, certificate, Traefik passthrough |
-| `modules/homelab/services/netbird.nix`   | `homelab`        | mal          | mal's peer, SSH (still to do), and the sync from `homelab.records`    |
+| `modules/homelab/services/netbird.nix`   | `homelab`        | mal          | mal's peer, NetBird SSH, and the sync from `homelab.records`          |
 | `modules/apps/utilities/netbird.nix`     | `netbird`        | jayne, inara | GUI client: NixOS module on jayne, Homebrew cask on inara           |
 
 A service module needs no NetBird settings. Its `homelab.records.<name>` entry
@@ -42,7 +42,7 @@ already says enough. The few options are:
 homelab.netbird = {
   range = "10.77.0.0/16";          # mesh addresses, see "Address range"
   routeLan = "192.168.0.0/24";     # reachable by admins
-  exitNode = [ "admins" ];         # add "family" once decided
+  exitNode = [ "admins" ];         # not "family", decided 2026-12-28
 };
 ```
 
@@ -151,6 +151,13 @@ Vaultwarden runs on mal.
 - **Version drift.** Homebrew upgrades inara's client on every activation, so it
   will run ahead of the server version in `flake.lock`.
 
+- **NetBird SSH takes port 22 on the mesh address** *(tested)*. Plain `ssh` to mal's
+  mesh address then meets NetBird's server. OpenSSH keeps answering on
+  `192.168.0.243`, over the mesh too, so deploys go there.
+- **NetBird SSH checks the person, not the device** *(tested)*. The person's own
+  account needs `nix-admins` in the dashboard; having it on the device is not
+  enough. A rule without `authorized_groups` lets every user in as any account.
+
 ## Rules during the overlap
 
 - Pause `autoupgrade` on wash. mal still rebuilds from GitHub `main` on Sundays,
@@ -250,7 +257,9 @@ The copy only works with the `netbird/store_key` it was made with, from
 3. Sync groups, access rules, the LAN route, mal's own LAN address, the exit node,
    the `family` drop policy, DNS for both domains, and all DNS through AdGuard for
    `admins`. Create the drop policy before the exit node. Run dry first and read the plan.
-4. Turn on NetBird SSH for `admins`. OpenSSH stays.
+4. Turn on NetBird SSH for `admins`, as `serenity` only. OpenSSH stays. Written and
+   tested in containers. From a device: `netbird ssh serenity@mal.netbird.selfhosted`,
+   then log in to NetBird in the browser within 30 seconds.
 5. Add the mesh range to Samba and qBittorrent, next to the Tailscale one. Written.
 
 **Done when:** a test device outside the house opens a `private` service, reaches
@@ -258,13 +267,25 @@ the LAN, uses the exit node, gets an SSH session, and passes a DNS leak test. A 
 none of the admin-only things.
 **Undo:** stop NetBird on mal; Tailscale still works.
 
+**Checked on 2026-12-28**, from inara outside the house:
+
+- Works: a `private` service, the LAN, normal SSH, the exit node, and DNS, which
+  leaves from the home address with the exit node on or off.
+- The exit node also routes IPv6 into the tunnel. Seen in inara's routes only: that
+  network had no IPv6, so no real traffic was tested.
+- Parked: opening a Samba share with the real password.
+- Assumed, not tested on the real hosts: the limits on `family`. The container test
+  covers them. Check them on the first family device, in Phase 3.
+
 ## Phase 3: move the devices
 
-1. jayne, through the `netbird` feature.
-2. inara, through the Homebrew cask. Add the `netbirdio/tap` tap, and drop the
-   `tailscale` package from `hosts/inara/configuration.nix`. Do not also enable
-   nix-darwin's NetBird service.
+1. jayne, through the `netbird` feature. Written; its unused Tailscale block is gone.
+   After the switch, log in with `netbird up`.
+2. inara, through the same feature, which installs the Homebrew cask. Written; the
+   `tailscale` package is gone. Do not also enable nix-darwin's NetBird service.
 3. Your phone, then invites for family.
+   On the first family device, check that sites open, and that SSH to mal, the
+   router and `IP:port` addresses do not.
 
 **Done when:** a week passes without needing Tailscale.
 **Undo:** turn Tailscale back on for that device.
@@ -296,7 +317,7 @@ real address.
    small config. Keep CrowdSec and the firewall bouncer.
 2. mal: delete `newt.nix`, `tailscale.nix`, the `homelab.tailscale` block, the
    `pangolin` AdGuard rewrite and the Caddy trust for newt.
-3. jayne: delete the disabled `services.tailscale` block.
+3. jayne: nothing left; its `services.tailscale` block went in Phase 3.
 4. Remove `100.64.0.0/10` from Samba and qBittorrent.
 5. Delete the Pangolin and Tailscale secrets, and remove the machines in
    Tailscale's admin console.

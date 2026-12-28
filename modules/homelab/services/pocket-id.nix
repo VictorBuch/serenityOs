@@ -37,6 +37,9 @@
           subdomain = "id";
           port = 1411;
           exposure = "public";
+          # NetBird on wash, in Germany, signs people in through this public name, and
+          # its proxy cannot make an exception for one address.
+          geoAllow = hl.geoAllow ++ [ "DE" ];
           openFirewall = true;
         };
 

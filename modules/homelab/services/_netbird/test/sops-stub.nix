@@ -1,16 +1,42 @@
-# Just enough of sops-nix's options for the module under test; the test writes the
+# Just enough of sops-nix's options for the modules under test; the test writes the
 # files itself.
-{ lib, ... }:
+{ config, lib, ... }:
+let
+  inherit (lib) mkOption types;
+in
 {
-  options.sops.secrets = lib.mkOption {
-    type = lib.types.attrsOf (
-      lib.types.submodule (
-        { name, ... }:
-        {
-          options.owner = lib.mkOption { default = "root"; };
-          options.path = lib.mkOption { default = "/run/secrets/${name}"; };
-        }
-      )
-    );
+  options.sops = {
+    secrets = mkOption {
+      type = types.attrsOf (
+        types.submodule (
+          { name, ... }:
+          {
+            options.owner = mkOption { default = "root"; };
+            options.path = mkOption { default = "/run/secrets/${name}"; };
+          }
+        )
+      );
+    };
+    templates = mkOption {
+      type = types.attrsOf (
+        types.submodule (
+          { name, ... }:
+          {
+            freeformType = types.anything;
+            options.path = mkOption { default = "/run/secrets/${name}"; };
+          }
+        )
+      );
+    };
+    placeholder = mkOption {
+      type = types.attrsOf types.str;
+      default = { };
+    };
   };
+  config.sops.placeholder = lib.genAttrs [
+    "cloudflare/api_token"
+    "netbird/proxy_token"
+    "radarr_api_key"
+    "sonarr_api_key"
+  ] (_: "placeholder");
 }

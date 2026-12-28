@@ -95,6 +95,11 @@
               default = config.domain == hl.domain;
               description = "Deny edge requests from outside homelab.geoAllow. Off for other domains, whose users are not ours.";
             };
+            geoAllow = mkOption {
+              type = types.listOf types.str;
+              default = hl.geoAllow;
+              description = "Countries NetBird's proxy lets in when geoBlock is on. Pangolin only knows homelab.geoAllow.";
+            };
             tile = mkOption {
               default = null;
               type = types.nullOr (

@@ -26,7 +26,8 @@ The migration itself is in [`docs/netbird-migration.md`](../netbird-migration.md
 - **Our own sync script writes NetBird's state.** It runs on mal, where the
   records are, as newt does today.
 - **Traefik passes TLS through for every service.** The proxy terminates it with a
-  `security.acme` certificate and enforces geo-blocking and CrowdSec decisions. The
+  `security.acme` certificate and enforces geo-blocking. CrowdSec's bans are enforced
+  before it, by the firewall bouncer on wash. The
   one exception is NetBird's own hostname, `netbird.victorbuch.com`: Traefik
   terminates TLS there, because its gRPC, web and dashboard traffic go to different
   backends by path.

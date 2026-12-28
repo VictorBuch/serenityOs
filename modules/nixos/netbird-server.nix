@@ -149,15 +149,11 @@
             rule = "Host(`${host}`)${rule}";
             inherit service;
             entryPoints = [ "websecure" ];
-            # The wildcard Traefik already holds, so nothing new is issued.
+            # Not the wildcard: a browser would then send requests for sites served by
+            # netbird-proxy over this connection (see netbird-proxy.nix).
             tls = {
               certResolver = "letsencrypt";
-              domains = [
-                {
-                  main = config.homelab.domain;
-                  sans = [ "*.${config.homelab.domain}" ];
-                }
-              ];
+              domains = [ { main = host; } ];
             };
           };
         in

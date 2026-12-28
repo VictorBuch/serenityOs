@@ -42,7 +42,7 @@ def edited(jq):
 
 def named(path): return {o.get("name") or o["network_id"]: o for o in api("GET", path)}
 def ours():
-    return sorted(f"{p}/{n}" for p in ("groups", "networks", "policies", "dns/nameservers", "routes")
+    return sorted(f"{p}/{n}" for p in ("groups", "networks", "policies", "dns/nameservers", "routes", "reverse-proxies/services")
                   for n in named(p) if n.startswith("nix-"))
 def events(): return len(api("GET", "events/audit"))
 def tcp(m, host, port): return any(m.execute(f"timeout 6 nc -z -w 4 {host} {port}")[0] == 0 for _ in range(2))
@@ -56,7 +56,7 @@ OWNER = api("POST", "setup", dict(email="a@b.test", password="Some-Password1!", 
 for p in api("GET", "policies"): api("DELETE", f"policies/{p['id']}")
 
 # The sync gets a service user that can change networks but not people or settings.
-bot = api("POST", "users", dict(name="sync", role="network_admin", auto_groups=[], is_service_user=True))["id"]
+bot = api("POST", "users", dict(name="sync", role="admin", auto_groups=[], is_service_user=True))["id"]
 def token(name, days, file):
     t = api("POST", f"users/{bot}/tokens", dict(name=name, expires_in=days))
     sh(mal, f"mkdir -p /run/secrets/netbird; umask 077; echo {t['plain_token']} > {file}; chown netbird-sync {file}")
@@ -93,12 +93,26 @@ code, out = sync()
 check("refused while family gets IPv6", code != 0 and "IPv6 is on for All" in out and ours() == [])
 settings(ipv6_enabled_groups=[])
 
+code, out = sync()
+check("refused while the domains are not set up for the proxy", code != 0 and f"{DOMAIN} is not a validated" in out and "smoothless.test is not" in out and ours() == [])
+
+# --- the proxy on wash
+tok = re.search(r"nbx_\S+", sh(wash, "netbird-server --config $(systemctl cat netbird-server | grep -o '/nix/store/[^ ]*config.yaml') token create --name proxy")[1])
+sh(wash, f"mkdir -p /run/secrets; echo NB_PROXY_TOKEN={tok and tok[0]} > /run/secrets/netbird-proxy.env; systemctl start netbird-proxy")
+for _ in range(40):
+    if "127.0.0.1:8443" in sh(wash, "ss -ltn")[1]: break
+    time.sleep(1)
+time.sleep(5)
+for d in (DOMAIN, "smoothless.test"):
+    made = api("POST", "reverse-proxies/domains", dict(domain=d, target_cluster=f"netbird.{DOMAIN}"))
+    check(f"{d} is validated", made and made.get("validated"), made or sh(wash, "journalctl -u netbird-proxy -o cat --no-pager | tail -20")[1])
+
 # --- applying
 api("POST", "groups", dict(name="by-hand"))
 unit = lambda: sh(mal, "systemctl start netbird-sync", 200)[0]
 report = lambda: sh(mal, "sleep 3; journalctl -u 'ntfy-job@*' -o cat --no-pager | grep -E '^netbird-sync(:| f)' | tail -1")[1]
 code = unit()
-check("the unit's first run applies everything", code == 0 and len(ours()) == 17, sh(mal, "journalctl -u netbird-sync -o cat --no-pager | tail -30")[1])
+check("the unit's first run applies everything", code == 0 and len(ours()) == 20, sh(mal, "journalctl -u netbird-sync -o cat --no-pager | tail -30")[1])
 check("a clean run is not reported", report() == "netbird-sync: clean run, nothing sent", report())
 before = events()
 code, out = sync()
@@ -106,7 +120,7 @@ check("a second run changes nothing", code == 0 and "nothing to change" in out a
 
 sh(mal, "systemctl restart netbird netbird-login", 200); time.sleep(10)
 check("mal reconnects after a restart, the one-off key being used up", connected() and api("GET", "peers")[0]["ip"] == MESH and len(api("GET", "peers")) == 1)
-check("NetBird leaves port 53 on mal alone", "netbird" not in sh(mal, "ss -lunp | grep ':53 '")[1] and sh(mal, "systemctl restart dnsmasq && getent hosts app.victorbuch.test")[0] == 0)
+check("NetBird leaves port 53 on mal alone", "netbird" not in sh(mal, "ss -lunp | grep ':53 '")[1] and sh(mal, "systemctl restart dnsmasq && getent hosts home.victorbuch.test")[0] == 0)
 
 G = {n: g["id"] for n, g in named("groups").items()}
 check("devices join", join(owner, key("a", [G["nix-admins"]])) and join(family, key("f", [G["nix-family"]])))
@@ -118,14 +132,18 @@ check("members stay in their groups", named("groups")["nix-family"]["peers_count
 # --- what the generated rules allow
 time.sleep(15)
 check("the exit node is off until chosen", not tcp(owner, WEBSITE, 80) and not tcp(family, WEBSITE, 80))
-for m in (owner, family): print(sh(m, "netbird-nb networks select nix-exit-node; netbird-nb networks list")[1])
+for m in (owner, family):
+    for _ in range(30):  # the device may not have its networks yet
+        if "nix-exit-node" in sh(m, "netbird-nb networks list")[1]: break
+        time.sleep(2)
+    print(sh(m, "netbird-nb networks select nix-exit-node; netbird-nb networks list")[1])
 time.sleep(8)
 def access(when):
     for m in (owner, family):
         check(f"{m.name}: exit node, {when}", tcp(m, WEBSITE, 80))
-        for host in (f"app.{DOMAIN}", "app.smoothless.test"):
+        for host in (f"home.{DOMAIN}", "two.smoothless.test"):
             check(f"{m.name}: {host}, {when}", "service" in sh(m, f"curl -sSk -m 15 https://{host}")[1])
-    places = [("nas", NAS, 80), ("container", CONTAINER, 80), ("ssh mesh", MESH, 22), ("ssh lan", MALLAN, 22), ("caddy http", MESH, 80)]
+    places = [("nas", NAS, 80), ("container", CONTAINER, 80), ("ssh mesh", MESH, 22), ("ssh lan", MALLAN, 22), ("caddy http", MESH, 80), ("caddy proxy port", MESH, 8444), ("caddy proxy port lan", MALLAN, 8444)]
     bad = [n for n, h, p in places if tcp(family, h, p)]
     check(f"family reaches nothing else, {when}", not bad, bad)
     check(f"admins reach the LAN and SSH, {when}", tcp(owner, NAS, 80) and tcp(owner, MESH, 22))
@@ -160,6 +178,44 @@ for user in ("root", "other"):
     out = nbssh(f"{user}@{MESH}", "id -un")
     check(f"SSH: not as {user}", f"\n{user}" not in out and "http://localhost:53000/" in out, out)
 check("the SSH rule is not a difference on the next run", "nothing to change" in sync()[1])
+
+# --- public sites
+CZ, US = "77.75.75.172", "8.8.8.8"
+def visit(host, source, extra=""):
+    return sh(inet, f"curl -sS -m 20 --interface {source} {extra} -w ' code=%{{http_code}}' https://{host}/")[1]
+time.sleep(5)
+out = visit(f"one.{DOMAIN}", CZ, "-H 'X-Forwarded-For: 6.6.6.6' -H 'X-Real-IP: 6.6.6.6'")
+check("public: a visitor gets the site, which sees their real address", f"service one.{DOMAIN} visitor={CZ} " in out, out + sh(wash, "journalctl -u netbird-proxy -u traefik -o cat --no-pager | tail -30")[1])
+out = visit(f"one.{DOMAIN}", US)
+check("public: another country is refused", "service" not in out and "code=403" in out, out)
+out = visit("two.smoothless.test", US)
+check("public: the other domain has no country rule", f"service two.smoothless.test visitor={US} " in out, out)
+out = visit(f"home.{DOMAIN}", CZ, f"-k --resolve home.{DOMAIN}:443:192.168.1.6")
+check("a private service is not public", "service" not in out, out)
+check("nobody else can say who the visitor is", "visitor=6.6.6.6" not in sh(owner, f"curl -sSk -m 10 -H 'X-Forwarded-For: 6.6.6.6' https://home.{DOMAIN}")[1])
+# Browsers send requests for any name a connection's certificate covers over that same
+# connection. curl does not, so this looks at the two halves: what would go wrong, and
+# that no certificate covers names from both sides.
+names = lambda sni: set(re.findall(r"DNS:([^,\s]+)", sh(inet, f"echo | openssl s_client -connect 192.168.1.6:443 -servername {sni} 2>/dev/null | openssl x509 -noout -ext subjectAltName")[1]))
+out = sh(inet, f"curl -sS -m 20 --interface {CZ} -H 'Host: netbird.{DOMAIN}' https://one.{DOMAIN}/oauth2/.well-known/openid-configuration")[1]
+check("(a NetBird login sent over a site's connection fails)", '"issuer"' not in out, out)
+check("so a site's certificate does not cover NetBird", names(f"one.{DOMAIN}") == {f"one.{DOMAIN}", f"login.{DOMAIN}", "two.smoothless.test"}, names(f"one.{DOMAIN}"))
+check("nor NetBird's a site", names(f"netbird.{DOMAIN}") == {f"netbird.{DOMAIN}"}, names(f"netbird.{DOMAIN}"))
+
+browse = lambda: sh(inet, f"python3 /etc/browser.py https://login.{DOMAIN}/ a@b.test Some-Password1!")[1]
+check("sso: without a login there is no site", "service login" not in visit(f"login.{DOMAIN}", CZ))
+out = browse()
+check("sso: a member logs in and gets the site", f"service login.{DOMAIN}" in out, out + sh(wash, "journalctl -u netbird-proxy -u netbird-server -o cat --no-pager | tail -20")[1])
+api("PUT", f"users/{me['id']}", dict(role=me["role"], is_blocked=False, auto_groups=[])); time.sleep(5)
+out = browse()
+check("sso: someone in neither group does not", "service login" not in out and "netbird.victorbuch.test" in out, out)
+api("PUT", f"users/{me['id']}", dict(role=me["role"], is_blocked=False, auto_groups=[G["nix-admins"]]))
+s = named("reverse-proxies/services")["nix-login"]
+api("PUT", f"reverse-proxies/services/{s['id']}", {**{k: s[k] for k in ("name", "domain", "mode", "enabled", "pass_host_header")}, "targets": [{k: v for k, v in s["targets"][0].items() if k != "host"}], "auth": {}})
+code, out = sync("--dry-run")
+check("a login removed by hand is noticed", "~ change services nix-login" in out and "1 changes" in out, out)
+code, out = sync()
+check("and put back", code == 0 and "nothing to change" in sync()[1], out)
 
 def asked(m, name):
     sh(m, f"getent ahostsv4 {name}"); time.sleep(1)
@@ -199,6 +255,12 @@ def refused(label, word, **kw):
 refused("no records", "Service Records empty", state=edited(".nameservers.home.domains = []"))
 refused("an empty state", "lists no", state=edited(".groups = {} | .policies = {} | .networks = {} | .nameservers = {} | .routes = {}"))
 fewer = '.routes = {} | del(.networks.home.resources.lan) | .policies |= with_entries(select(.key | startswith("admins")))'
+sites = ".services += (reduce range(40) as $i ({}; .[\"s\\($i)\"] = {domain: \"s\\($i).victorbuch.test\", port: 8444, login: [], countries: []}))"
+sync(state=edited(sites))
+before, count = ours(), events()
+refused("deleting the rules, however many sites there are", "of our 21 other objects", state=edited(f"{sites} | {fewer}"))
+sync("--allow-deletes")
+before, count = ours(), events()
 refused("many deletions at once", "--allow-deletes", state=edited(fewer))
 sh(mal, "echo nbp_wrong > /run/wrong")
 refused("a bad token", "401", token="/run/wrong")

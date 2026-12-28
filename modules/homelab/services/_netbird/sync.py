@@ -23,8 +23,8 @@ SELF = "self"
 
 # Order of creation; deletion runs backwards. Policies come before routes, so
 # the drop policy is in place before the exit node opens the home network.
-KINDS = ["groups", "networks", "routers", "resources", "policies", "nameservers", "routes"]
-PATHS = {"nameservers": "dns/nameservers"}
+KINDS = ["groups", "networks", "routers", "resources", "policies", "nameservers", "routes", "services"]
+PATHS = {"nameservers": "dns/nameservers", "services": "reverse-proxies/services"}
 CHILDREN = ("routers", "resources")  # live inside a network
 LABELS = {"routes": "network_id"}  # the field holding the name, if not "name"
 
@@ -44,17 +44,54 @@ DEFAULTS = {
         "domains": [], "metric": 9999, "masquerade": True, "groups": [], "keep_route": True,
         "access_control_groups": [], "skip_auto_apply": False,
     },
+    # Not NetBird's own fields, which nest deeply: see service_view and service_body.
+    "services": {"domain": "", "port": 0, "login": [], "countries": [], "other": []},
 }
 RULE = {
     "name": "", "description": "", "enabled": True, "action": "accept", "bidirectional": False,
     "protocol": "all", "ports": [], "port_ranges": [], "sources": [], "destinations": [],
     "sourceResource": None, "destinationResource": None, "authorized_groups": {},
 }
-GROUP_FIELDS = ("groups", "sources", "destinations", "peer_groups", "access_control_groups")
+GROUP_FIELDS = ("groups", "sources", "destinations", "peer_groups", "access_control_groups", "login")
 
 
 class Refused(Exception):
     pass
+
+
+def service_body(domain, port, login, countries, peer):
+    """One public site: every path goes to Caddy on mal, which picks the service by name."""
+    body = {
+        "domain": domain, "mode": "http", "enabled": True, "pass_host_header": True, "rewrite_redirects": False,
+        # Dialled by address, inside the mesh's own encryption, so no certificate can match.
+        "targets": [{"target_type": "peer", "target_id": peer, "protocol": "https", "port": port,
+                     "enabled": True, "options": {"skip_tls_verify": True}}],
+        "auth": {}, "access_restrictions": {},
+    }
+    if login:
+        body["auth"]["bearer_auth"] = {"enabled": True, "distribution_groups": login}
+    if countries:
+        body["access_restrictions"]["allowed_countries"] = countries
+    return body
+
+
+def differences(live, wanted, path=""):
+    """Where live differs from wanted. Missing, empty and default all count as the same."""
+    harmless = (None, False, "", 0, [], {}, "inherit")
+    if isinstance(live, dict) and isinstance(wanted, dict):
+        return [d for k in sorted(live.keys() | wanted.keys())
+                for d in differences(live.get(k), wanted.get(k), f"{path}.{k}".lstrip("."))]
+    if isinstance(live, list) and isinstance(wanted, list) and len(live) == len(wanted):
+        return [d for i, (a, b) in enumerate(zip(live, wanted)) for d in differences(a, b, f"{path}[{i}]")]
+    if live == wanted or (wanted in harmless and not any_set(live, harmless)):
+        return []
+    return [path]
+
+
+def any_set(value, harmless):
+    if isinstance(value, dict):
+        return any(any_set(v, harmless) for v in value.values())
+    return value not in harmless
 
 
 class Api:
@@ -97,7 +134,9 @@ class Sync:
         # live[kind] lists (name, object); a child's name is "network/child".
         self.live = {}
         for kind in KINDS:
-            if kind not in CHILDREN:
+            if kind == "services" and kind not in self.state:  # the token may not be allowed to look
+                self.live[kind] = []
+            elif kind not in CHILDREN:
                 label = LABELS.get(kind, "name")
                 found = self.api("GET", PATHS.get(kind, kind)) or []
                 self.live[kind] = [(o[label], o) for o in found]
@@ -140,10 +179,26 @@ class Sync:
                 out[field] = type(default)() if value is None and default is not None else value
             return out
 
+        if kind == "services":
+            return self.service_view(obj)
         view = pick(obj, DEFAULTS[kind])
         if kind == "groups":
             view["peers"] = sorted(self.peer_names.get(p["id"], p["name"]) for p in obj.get("peers") or [])
         return view
+
+    def service_view(self, obj):
+        port = (obj.get("targets") or [{}])[0].get("port", 0)
+        login = ((obj.get("auth") or {}).get("bearer_auth") or {}).get("distribution_groups") or []
+        countries = (obj.get("access_restrictions") or {}).get("allowed_countries") or []
+        expected = service_body(obj["domain"], port, login, countries, self.self_id)
+        # The server's own business, not settings.
+        ignore = ("id", "name", "meta", "proxy_cluster", "port_auto_assigned", "terminated")
+        live = {k: v for k, v in obj.items() if k not in ignore}
+        live["targets"] = [{k: v for k, v in t.items() if k != "host"} for t in live.get("targets") or []]
+        return {
+            "domain": obj["domain"], "port": port, "login": sorted(self.group_names.get(g, g) for g in login),
+            "countries": sorted(countries), "other": differences(live, expected),
+        }
 
     # --- state -> names ---------------------------------------------------
 
@@ -181,7 +236,7 @@ class Sync:
     def prefixed(field, value):
         if field in GROUP_FIELDS:
             return sorted(PREFIX + g for g in value)
-        if field in ("ports", "domains", "nameservers"):
+        if field in ("ports", "domains", "nameservers", "countries"):
             return sorted(value)
         if field == "authorized_groups":  # {group: [accounts on the machine]}
             return {PREFIX + g: sorted(users) for g, users in value.items()}
@@ -190,6 +245,10 @@ class Sync:
     # --- names -> request body --------------------------------------------
 
     def body(self, kind, name, view, live):
+        if kind == "services":
+            login = [self.group_ids[g] for g in view["login"]]
+            return {"name": name, **service_body(view["domain"], view["port"], login, view["countries"], self.self_id)}
+
         def fill(source):
             out = {}
             for field, value in source.items():
@@ -227,7 +286,7 @@ class Sync:
     # --- plan -------------------------------------------------------------
 
     def plan(self):
-        creates, updates, deletes, owned = [], [], [], 0
+        creates, updates, deletes, owned = [], [], [], []
         for kind in KINDS:
             wanted = self.wanted(kind)
             seen = set()
@@ -235,7 +294,7 @@ class Sync:
                 child = name.rpartition("/")[2]
                 if not (child.startswith(PREFIX) or kind == "routers"):
                     continue
-                owned += 1
+                owned.append(kind)
                 if name not in wanted or name in seen:
                     deletes.append((kind, name, obj, None))
                     continue
@@ -269,14 +328,24 @@ class Sync:
                 f"IPv6 is on for {', '.join(sorted(ipv6 - allowed))}. The drop policy covers only IPv4, "
                 "so switch it off for them in the dashboard's network settings"
             )
+        if self.state.get("services"):
+            self.check_domains()
         if not self.self_id:
             self.problems.append(
                 f"no peer has the address {self.peer_ip}" if self.peer_ip else "mal has not joined yet (no --peer-ip)"
             )
-        if len(deletes) > max(3, owned // 4) and not allow_deletes:
-            self.problems.append(
-                f"it would delete {len(deletes)} of our {owned} objects; pass --allow-deletes if that is right"
-            )
+        # Counted apart: many public sites must not make room for deleting all access rules.
+        for what, ours in (("public sites", lambda k: k == "services"), ("other objects", lambda k: k != "services")):
+            gone, total = sum(ours(d[0]) for d in deletes), sum(map(ours, owned))
+            if gone > max(3, total // 4) and not allow_deletes:
+                self.problems.append(f"it would delete {gone} of our {total} {what}; pass --allow-deletes if that is right")
+
+    def check_domains(self):
+        """Services need their domain set up in the dashboard, which takes a DNS record."""
+        valid = [d["domain"] for d in self.api("GET", "reverse-proxies/domains") or [] if d["validated"]]
+        missing = {s["domain"].partition(".")[2] for s in self.state["services"].values()} - set(valid)
+        for domain in sorted(missing):
+            self.problems.append(f"{domain} is not a validated custom domain in the dashboard's reverse proxy settings")
 
     def notes(self):
         for name, policy in self.live["policies"]:

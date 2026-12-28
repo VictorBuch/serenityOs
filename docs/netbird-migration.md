@@ -31,7 +31,8 @@ Your devices ══ mesh ══▶ mal: AdGuard (names), Caddy :443, SSH, LAN, e
 
 | File                                     | Aspect           | Hosts        | Owns                                                                |
 | ---------------------------------------- | ---------------- | ------------ | ------------------------------------------------------------------- |
-| `modules/nixos/netbird-server.nix`       | `netbird-server` | wash         | Combined server, dashboard, proxy, certificate, Traefik passthrough |
+| `modules/nixos/netbird-server.nix`       | `netbird-server` | wash         | Combined server and dashboard |
+| `modules/nixos/netbird-proxy.nix`        | `netbird-proxy`  | wash         | The proxy, its certificate, and which hostnames Traefik passes to it |
 | `modules/homelab/services/netbird.nix`   | `homelab`        | mal          | mal's peer, NetBird SSH, and the sync from `homelab.records`          |
 | `modules/apps/utilities/netbird.nix`     | `netbird`        | jayne, inara | GUI client: NixOS module on jayne, Homebrew cask on inara           |
 
@@ -53,11 +54,13 @@ homelab.netbird = {
   `nix-`. It never touches people, peers or account settings: a person's group is
   set in the dashboard, as an auto-assigned group.
 - Refuses to run when the generated config is empty, when it would delete more than
-  a quarter of its objects (`--allow-deletes` overrides that), when the address
-  range differs, or when IPv6 is on for anyone but `admins`.
+  a quarter of its public sites or of its other objects (`--allow-deletes` overrides
+  that), when the address range differs, when IPv6 is on for anyone but `admins`, or
+  when a site's domain is not validated yet.
 - A failure leaves the running setup alone and fails the systemd unit.
 - Warns when its API token has under 30 days left. The token belongs to a service
-  user with the role `network_admin`, which cannot change people or settings.
+  user with the role `network_admin`, which cannot change people or settings. Phase 4
+  needs `admin`, see "Known traps".
 
 The code is `modules/homelab/services/_netbird/sync.py`; `test/run.sh` beside it
 runs it against a real server in containers.
@@ -68,7 +71,7 @@ The repo is public, so names and emails are secrets too.
 
 | File                   | New secrets                                                                                        |
 | ---------------------- | -------------------------------------------------------------------------------------------------- |
-| `secrets/vps.yaml`     | relay secret, store encryption key, session cookie key, proxy token, CrowdSec API key              |
+| `secrets/vps.yaml`     | relay secret, store encryption key, session cookie key, proxy token                                 |
 | `secrets/secrets.yaml` | sync API token, mal's setup key, Pocket-ID client id and secret                                    |
 
 The backup admin's password goes in Vaultwarden **and** somewhere offline, because
@@ -115,7 +118,8 @@ Vaultwarden runs on mal.
   `NB_PROXY_MAX_DIAL_TIMEOUT=5s` and `NB_PROXY_RESPONSE_HEADER_TIMEOUT=30s`. The
   server is then up within 36 s, and sites return by themselves. The first
   setting alone, or a `request_timeout` on Pocket-ID's own service, does not help.
-  The cost: any public site that takes over 30 s to start answering is cut off.
+  The cost: any public site that takes longer to start answering is cut off. The
+  real proxy allows 60 s, as WannaShare may take 40 s to read a receipt.
 - **Geo-blocking also hits wash itself** *(seen live)*. NetBird on wash reaches Pocket-ID
   by its public name, and Pangolin's country rules answered 401. `newt.nix` lets
   wash's address through; the NetBird proxy needs the same exception in Phase 4.
@@ -157,6 +161,19 @@ Vaultwarden runs on mal.
 - **NetBird SSH checks the person, not the device** *(tested)*. The person's own
   account needs `nix-admins` in the dashboard; having it on the device is not
   enough. A rule without `authorized_groups` lets every user in as any account.
+
+- **Browsers share connections between sites.** A browser reuses one HTTP/2 connection
+  for every name its certificate covers. With a wildcard on both sides, a login at
+  `netbird.victorbuch.com` could arrive at the proxy, which answers 404 *(tested)*. So
+  the proxy's certificate names each site, and `netbird.*` has one of its own.
+  Pangolin's wildcard stays until Phase 5: while a browser has a Pangolin site open, a
+  moved site may still load through Pangolin.
+- **NetBird's country rules allow no exceptions** *(seen in the source)*. An allowed
+  address and an allowed country must both match. wash, in Germany, asks Pocket-ID for its
+  settings by public name, so `pocket-id` also allows `DE`.
+- **The sync needs the role `admin` to publish** *(seen in the source)*. `network_admin`
+  may not touch the proxy's services. From then on its token can also change people and
+  settings.
 
 ## Rules during the overlap
 
@@ -295,14 +312,28 @@ none of the admin-only things.
 Create every proxy service up front. Traffic moves only when Traefik is told to
 pass a hostname to the NetBird proxy, so each step can be undone alone.
 
-1. Start `netbird-proxy`, with both timeouts from "Known traps", and sync all
-   `public` and `sso` records.
-2. Give Caddy the catch-all site, and port 8444 with the mesh range trusted.
-3. Feed Caddy's logs on mal to CrowdSec on wash, so scans are still detected.
-4. Move one unimportant service and watch it for a day.
+Written, and tested in containers, but not live: the proxy, Caddy's port 8444 and the
+sync of `public` and `sso` records. `homelab.netbird.publish` on mal and
+`homelab.netbirdProxy.moved` on wash are still off and empty.
+
+1. By hand, in this order:
+   1. In Cloudflare, add two `CNAME` records with the proxy (orange cloud) off:
+      `validation.victorbuch.com` and `validation.smoothless.org`, both to
+      `netbird.victorbuch.com`.
+   2. On wash, make the proxy's token, in `bash`:
+      `sudo -u netbird-server $(sed -n 's/^ExecStart=//p' /etc/systemd/system/netbird-server.service) token create --name proxy`.
+      Put it in `secrets/vps.yaml` as `netbird/proxy_token`. wash does not build without it.
+   3. Switch wash. This also starts the certificate for all sites; wait until
+      `systemctl status acme-netbird-proxy` says it is done.
+   4. In the dashboard, add both domains to the reverse proxy and validate them, and give
+      the sync's service user the role `admin`.
+2. Set `homelab.netbird.publish = true` and switch mal. Visitors still go to Pangolin.
+3. Feed Caddy's logs on mal to CrowdSec on wash, so scans are still detected. Bans need
+   nothing new: the firewall bouncer drops banned addresses before Traefik. Not written yet.
+4. Move one unimportant service, by adding it to `moved`, and watch it for a day.
 5. Move smoothless.org.
-6. Move the rest of victorbuch.com. Move `id.victorbuch.com` last, since other
-   logins depend on it.
+6. Move the rest of victorbuch.com, the `sso` sites together. Move `id.victorbuch.com`
+   last, since other logins depend on it.
 
 Check for each batch: the page loads, large uploads and WebSockets work, `sso`
 asks for a login, a blocked country is refused, and the service logs the visitor's

@@ -159,6 +159,7 @@ let
         "server"
         "homelab-facts"
         "netbird-server"
+        "netbird-proxy"
       ];
       extraModules = [
         inputs.disko.nixosModules.disko

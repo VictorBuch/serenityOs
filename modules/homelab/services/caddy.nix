@@ -11,6 +11,7 @@
       hl = config.homelab;
       domain = hl.domain;
       smoothlessDomain = hl.smoothlessDomain;
+      proxyPort = hl.netbird.proxyPort;
 
       # Every routed Service Record (records.nix), keyed by subdomain per domain.
       recordsOn =
@@ -101,6 +102,7 @@
 
       mkWildcardHost = hostDomain: {
         useACMEHost = hostDomain;
+        serverAliases = [ "*.${hostDomain}:${toString proxyPort}" ];
         extraConfig =
           lib.concatStrings (lib.mapAttrsToList (mkHandle hostDomain) (recordsOn hostDomain))
           + ''
@@ -180,10 +182,23 @@
             servers {
               trusted_proxies static ::1/128 127.0.0.1/32
             }
+            # For NetBird's proxy on wash alone, which gets a new mesh address on every
+            # restart. Only here is a mesh address believed about who the visitor is; on
+            # 443 any device could then pose as another. The firewall keeps the LAN out.
+            servers :${toString proxyPort} {
+              protocols h1 h2
+              trusted_proxies static ${hl.netbird.range}
+            }
           '';
           virtualHosts = {
             "*.${domain}" = mkWildcardHost domain;
             "*.${smoothlessDomain}" = mkWildcardHost smoothlessDomain;
+            # The proxy dials an address, so it names no host in the handshake, and
+            # default_sni alone does not find a certificate for that.
+            "https://:${toString proxyPort}" = {
+              useACMEHost = domain;
+              extraConfig = "abort";
+            };
           };
         };
       };

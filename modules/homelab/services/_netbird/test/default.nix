@@ -13,16 +13,36 @@ let
     wash = "192.168.1.6";
     website = "203.0.113.80"; # reachable only from mal: proves the exit node
   };
+  # Visitors from two countries, for the proxy's country rules.
+  visitors = [
+    "77.75.75.172" # CZ
+    "8.8.8.8" # US
+  ];
+  one = address: {
+    inherit address;
+    prefixLength = 32;
+  };
 
   certs = pkgs.runCommand "test-certs" { nativeBuildInputs = [ pkgs.openssl ]; } ''
     mkdir $out; cd $out
     openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=Test CA" -keyout ca.key -out ca.crt \
       -addext keyUsage=critical,keyCertSign,cRLSign # Python insists on it
-    openssl req -newkey rsa:2048 -nodes -subj "/CN=x" -keyout w.key -out w.csr
-    openssl x509 -req -in w.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 3650 \
-      -extfile <(printf 'subjectAltName=DNS:*.${domain}\nauthorityKeyIdentifier=keyid\n') -out w.crt
+    mk() { # name, SANs
+      openssl req -newkey rsa:2048 -nodes -subj "/CN=x" -keyout $1.key -out $1.csr
+      openssl x509 -req -in $1.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 3650 \
+        -extfile <(printf "subjectAltName=$2\nauthorityKeyIdentifier=keyid\n") -out $1.crt
+    }
+    mk w "DNS:*.${domain}"
+    mk netbird "DNS:netbird.${domain}"
+    mk proxy "${lib.concatMapStringsSep "," (h: "DNS:${h}") hosts}"
     chmod a+r *
   '';
+
+  hosts = [
+    "one.${domain}"
+    "login.${domain}"
+    "two.smoothless.test"
+  ];
 
   device = {
     services.netbird.clients.nb = {
@@ -76,11 +96,11 @@ pkgs.testers.runNixOSTest {
   containers = {
     # The public internet: DNS, and a website only mal can route to.
     inet = {
-      networking.interfaces.eth1.ipv4.addresses = [
-        {
-          address = ip.website;
-          prefixLength = 32;
-        }
+      networking.interfaces.eth1.ipv4.addresses = map one ([ ip.website ] ++ visitors);
+      environment.etc."browser.py".source = ./browser.py;
+      environment.systemPackages = with pkgs; [
+        openssl
+        python3
       ];
       services.dnsmasq = {
         enable = true;
@@ -90,13 +110,36 @@ pkgs.testers.runNixOSTest {
           no-hosts = true;
           log-queries = true; # shows which machine asked for which name
           address = [ "/example/${ip.website}" ];
-          host-record = [ "netbird.${domain},${ip.wash}" ];
+          host-record = map (h: "${h},${ip.wash}") ([ "netbird.${domain}" ] ++ hosts);
+          cname = [
+            "validation.${domain},netbird.${domain}"
+            "validation.smoothless.test,netbird.${domain}"
+          ];
         };
       };
       services.caddy = site "website";
     };
 
     wash = {
+      imports = [
+        ./sops-stub.nix
+        (import ../../../facts.nix).flake.modules.nixos.homelab-facts
+        (import ../../../../nixos/netbird-proxy.nix { self = null; }).flake.modules.nixos.netbird-proxy
+      ];
+      homelab.domain = domain;
+      homelab.netbirdProxy = {
+        inherit hosts;
+        moved = hosts;
+      };
+      security.acme.certs = lib.mkForce { };
+      systemd.tmpfiles.rules = [
+        "d /var/lib/acme/netbird-proxy 0755"
+        "L /var/lib/acme/netbird-proxy/fullchain.pem - - - - ${certs}/proxy.crt"
+        "L /var/lib/acme/netbird-proxy/key.pem - - - - ${certs}/proxy.key"
+      ];
+      # Waits for its token, which the test makes.
+      systemd.services.netbird-proxy.wantedBy = lib.mkForce [ ];
+      networking.interfaces.eth1.ipv4.routes = map (v: one v // { via = ip.inet; }) visitors;
       environment.systemPackages = [ pkgs.netbird-combined ];
       systemd.services.netbird-server = {
         wantedBy = [ "multi-user.target" ];
@@ -143,8 +186,12 @@ pkgs.testers.runNixOSTest {
         dynamicConfigOptions = {
           tls.certificates = [
             {
-              certFile = "${certs}/w.crt";
+              certFile = "${certs}/w.crt"; # Pangolin's
               keyFile = "${certs}/w.key";
+            }
+            {
+              certFile = "${certs}/netbird.crt";
+              keyFile = "${certs}/netbird.key";
             }
           ];
           http = {
@@ -174,6 +221,7 @@ pkgs.testers.runNixOSTest {
         (import ../../../facts.nix).flake.modules.nixos.homelab-facts
         (import ../../../records.nix).flake.modules.nixos.homelab
         (import ../../netbird.nix).flake.modules.nixos.homelab
+        (import ../../caddy.nix).flake.modules.nixos.homelab
       ];
       homelab = {
         inherit domain;
@@ -184,10 +232,24 @@ pkgs.testers.runNixOSTest {
           "admins"
           "family"
         ];
-        records.one.port = 7001;
+        netbird.publish = true;
+        records.one = {
+          port = 7001;
+          exposure = "public";
+          geoAllow = [ "CZ" ];
+        };
         records.two = {
           port = 7002;
           domain = "smoothless.test";
+          exposure = "public";
+        };
+        records.login = {
+          port = 7003;
+          geoBlock = false;
+        };
+        records.home = {
+          port = 7004;
+          exposure = "private";
         };
       };
 
@@ -242,13 +304,24 @@ pkgs.testers.runNixOSTest {
           ];
         };
       };
-      services.caddy = {
-        enable = true;
-        virtualHosts."https://".extraConfig = ''
-          tls ${certs}/w.crt ${certs}/w.key
-          respond service
-        '';
+      # The real Caddy module, with these certificates instead of Let's Encrypt's.
+      security.acme = {
+        acceptTerms = true;
+        certs = lib.mkForce { };
       };
+      services.caddy.environmentFile = lib.mkForce null;
+      services.caddy.enableReload = false;
+      services.caddy.virtualHosts =
+        lib.genAttrs [ "*.${domain}" "*.smoothless.test" "https://:8444" ] (_: {
+          useACMEHost = lib.mkForce null;
+          extraConfig = lib.mkBefore "tls ${certs}/w.crt ${certs}/w.key";
+        })
+        # The services behind it, saying what they were told about the visitor.
+        // lib.genAttrs [ "http://:7001" "http://:7002" "http://:7003" "http://:7004" ] (_: {
+          extraConfig = ''
+            respond "service {host} visitor={header.X-Real-IP} "
+          '';
+        });
     };
 
     nas = {

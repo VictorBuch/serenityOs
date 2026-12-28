@@ -57,6 +57,29 @@
           default = [ "admins" ];
           description = "Groups that may send all their traffic through mal. Devices still have to switch it on.";
         };
+        publish = mkOption {
+          type = types.bool;
+          default = false;
+          description = ''
+            Register the public and sso records with NetBird's proxy on wash. Needs the
+            proxy running, both domains validated in the dashboard, and a sync token
+            whose user has the role admin: network_admin may not touch services.
+          '';
+        };
+        publicExposures = mkOption {
+          type = types.listOf types.str;
+          readOnly = true;
+          default = [
+            "public"
+            "sso"
+          ];
+          description = "Exposures reachable from the internet";
+        };
+        proxyPort = mkOption {
+          type = types.port;
+          default = 8444;
+          description = "Where Caddy listens for NetBird's proxy";
+        };
         state = mkOption {
           type = types.attrs;
           readOnly = true;
@@ -176,6 +199,15 @@
               skip_auto_apply = true;
             };
           };
+        }
+        // lib.optionalAttrs cfg.publish {
+          services = lib.mapAttrs (_: r: {
+            domain = "${r.subdomain}.${r.domain}";
+            port = cfg.proxyPort;
+            # Who may open it after logging in to NetBird; empty means no login.
+            login = lib.optionals (r.exposure == "sso") everyone;
+            countries = lib.optionals r.geoBlock r.geoAllow;
+          }) (lib.filterAttrs (_: r: lib.elem r.exposure cfg.publicExposures) hl.records);
         };
 
         sops.secrets = {
@@ -213,7 +245,10 @@
           "net.ipv4.conf.all.forwarding" = lib.mkForce true;
           "net.ipv6.conf.all.forwarding" = lib.mkForce true;
         };
-        homelab.ports.netbird = [ config.services.netbird.clients.default.port ];
+        homelab.ports.netbird = [
+          config.services.netbird.clients.default.port
+          cfg.proxyPort
+        ];
         # The client reads its settings only when it starts, and the module does not
         # restart it when they change.
         systemd.services.netbird.restartTriggers = [

@@ -122,6 +122,13 @@
                   enabled = true;
                 }
                 {
+                  # Runs on wash. Devices must find it even though the rest of
+                  # the domain is on mal.
+                  domain = "netbird.${hl.domain}";
+                  answer = hl.washIp;
+                  enabled = true;
+                }
+                {
                   # The portfolio is on GitHub Pages, not mal. Without this the
                   # wildcard above sends www.victorbuch.com to Caddy, which has no
                   # www vhost, so the site is broken on the LAN and fine everywhere

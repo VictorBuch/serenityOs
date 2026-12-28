@@ -38,20 +38,29 @@
         auth.sso-enabled = r.exposure == "sso";
         # pass hands the request on to normal auth; allow would skip SSO.
         rules = lib.optionals r.geoBlock (
-          lib.imap1 (i: c: {
-            action = "pass";
-            match = "country";
-            value = c;
-            priority = i;
-          }) hl.geoAllow
-          ++ [
-            {
-              action = "deny";
+          lib.imap1 (i: rule: rule // { priority = i; }) (
+            [
+              {
+                # NetBird on wash asks Pocket-ID for its settings by public name,
+                # and the country rules turned wash's own address away (401).
+                action = "pass";
+                match = "ip";
+                value = hl.washIp;
+              }
+            ]
+            ++ map (c: {
+              action = "pass";
               match = "country";
-              value = "ALL";
-              priority = lib.length hl.geoAllow + 1;
-            }
-          ]
+              value = c;
+            }) hl.geoAllow
+            ++ [
+              {
+                action = "deny";
+                match = "country";
+                value = "ALL";
+              }
+            ]
+          )
         );
       };
 

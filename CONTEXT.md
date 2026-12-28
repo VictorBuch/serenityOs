@@ -92,10 +92,18 @@ One endpoint a homelab service exposes: its subdomain, domain, port, scheme,
 exposure, and dashboard tile. Declared by the service's own module inside its
 enable gate, so disabling or deleting the module removes its route, tile, and
 firewall opening together. A module may declare several (streaming.nix does).
-Keyed by service name (`sonarr`), not subdomain (`shows`). Caddy, newt/Pangolin
-and the dashboard derive from Service Records; none restates a port.
+Keyed by service name (`sonarr`), not subdomain (`shows`). Caddy, the public
+edge and the dashboard derive from Service Records; none restates a port.
 _Option_: `homelab.records.<name>`
 _Avoid_: edge service, route, vhost
+
+**Exposure**:
+Who can reach a Service Record from outside the house. `public` is open to the
+internet, `sso` is on the internet behind the edge's login, `private` needs a
+device on the mesh, and `lan` has no hostname at all. On the LAN, none of them
+adds a login.
+_Option_: `homelab.records.<name>.exposure`
+_Avoid_: visibility, access level
 
 **Port Reservation**:
 A port a homelab module claims on mal, whether or not it is exposed. Every

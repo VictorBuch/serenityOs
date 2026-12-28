@@ -1,0 +1,272 @@
+# NetBird migration
+
+Moves the homelab from Pangolin (wash) and Tailscale (mal) to NetBird, side by
+side. The reasons are in
+[ADR 0001](adr/0001-netbird-replaces-pangolin-and-tailscale.md).
+
+**Status:** Phase 0 finished on 2026-12-28. Phase 1 is live on wash since 2026-12-28,
+except for the off-site backup. Facts marked *(tested)* were seen on NetBird 0.83.2,
+which `flake.lock` pins, and on 0.85.2; the rest come from the docs and
+source.
+
+## Target
+
+```
+Internet ──▶ wash: Traefik :443
+               ├─ netbird.victorbuch.com ──▶ NetBird server + dashboard  (Traefik ends TLS)
+               └─ public / sso hostnames ──▶ netbird-proxy ══ mesh ══▶ mal: Caddy :8444 ──▶ service
+                                             (TLS passed through)
+
+Your devices ══ mesh ══▶ mal: AdGuard (names), Caddy :443, SSH, LAN, exit node
+```
+
+| Exposure  | From the internet                 | On the mesh              | At home     |
+| --------- | --------------------------------- | ------------------------ | ----------- |
+| `public`  | proxy → Caddy                     | Caddy                    | Caddy       |
+| `sso`     | proxy, NetBird login, → Caddy     | Caddy                    | Caddy       |
+| `private` | no route                          | Caddy                    | Caddy       |
+| `lan`     | no route                          | `admins` only, by port   | `IP:port`   |
+
+## Module shape
+
+| File                                     | Aspect           | Hosts        | Owns                                                                |
+| ---------------------------------------- | ---------------- | ------------ | ------------------------------------------------------------------- |
+| `modules/nixos/netbird-server.nix`       | `netbird-server` | wash         | Combined server, dashboard, proxy, certificate, Traefik passthrough |
+| `modules/homelab/services/netbird.nix`   | `homelab`        | mal          | mal's peer, SSH, and the sync from `homelab.records`                |
+| `modules/apps/utilities/netbird.nix`     | `netbird`        | jayne, inara | GUI client: NixOS module on jayne, Homebrew cask on inara           |
+
+A service module needs no NetBird settings. Its `homelab.records.<name>` entry
+already says enough. The few options are:
+
+```nix
+homelab.netbird = {
+  range = "10.77.0.0/16";          # mesh addresses, see "Address range"
+  routeLan = "192.168.0.0/24";     # reachable by admins
+  exitNode = true;
+};
+```
+
+### Sync rules
+
+- Shows its plan before applying it, and has a dry-run mode.
+- Creates, updates and deletes only objects it owns, marked by a name prefix.
+  People are managed only if they are in `family`. It never touches peers or
+  the backup admin.
+- Refuses to run when the generated config is empty, or when it would delete an
+  unusually large share of its objects.
+- A failure leaves the running setup alone and fails the systemd unit.
+- Warns when its API token has under 30 days left.
+
+### Secrets
+
+The repo is public, so names and emails are secrets too.
+
+| File                   | New secrets                                                                                        |
+| ---------------------- | -------------------------------------------------------------------------------------------------- |
+| `secrets/vps.yaml`     | relay secret, store encryption key, session cookie key, proxy token, CrowdSec API key              |
+| `secrets/secrets.yaml` | sync API token, mal's setup key, Pocket-ID client id and secret, list of family names and emails   |
+
+The backup admin's password goes in Vaultwarden **and** somewhere offline, because
+Vaultwarden runs on mal.
+
+## Known traps
+
+- **Address range.** NetBird and Tailscale both default to `100.64.0.0/10`, and
+  Tailscale's firewall rules drop traffic in that range from other interfaces.
+  Set NetBird's `network_range` before the first peer joins.
+- **Hard-coded Tailscale range.** `samba.nix` (`hostsAllow`) and
+  `qbittorrent-vpn.nix` (`LOCAL_NETWORKS`) allow `100.64.0.0/10`. Both need the
+  new range.
+- **Real client addresses** *(tested)*. The proxy gets a new mesh address on every
+  restart, so Caddy cannot trust "the proxy's address". Give the proxy its own
+  Caddy port, 8444, and trust the mesh range on that port only. NetBird opens it
+  for the proxy by itself; `family` cannot reach it. Never trust the mesh range on
+  443: any device could then fake its address.
+- **Caddy rejects connections without a hostname** *(tested)*. `default_sni` alone
+  does nothing, contrary to the comment in `caddy.nix`. It needs a catch-all
+  `https://` site with the victorbuch.com certificate and `abort` as its body.
+  Caddy then picks the right site from the Host header.
+- **NetBird bypasses the NixOS firewall** *(tested)*. It accepts everything arriving
+  on its own interface before the NixOS rules run. NetBird's policies are the only
+  guard there, so a missing or too-wide policy exposes every port on mal.
+- **The exit node opens the home network** *(tested)*. It adds an "accept
+  everything" rule, which lets `family` reach the LAN and mal's containers. A
+  `drop` policy from `family` to `192.168.0.0/24` and `172.16.0.0/12` closes that.
+  The exit node also covers IPv6, which that policy does not: keep IPv6 off for
+  `family`, or add the IPv6 ranges.
+- **Names point at mal's LAN address** *(tested)*. AdGuard answers `192.168.0.243`,
+  which mesh devices cannot reach by default. Add that one address as a network
+  resource, open to `family` on TCP 443, and the same URLs work everywhere.
+- **The NixOS client starts on NetBird's own cloud** *(tested)*. Until told
+  otherwise it dials `api.netbird.io`, and `netbird up` hangs. `NB_MANAGEMENT_URL`
+  is ignored. Set
+  `services.netbird.clients.<name>.config.ManagementURL = { Scheme = "https"; Host = "netbird.victorbuch.com:443"; }`.
+- **The server hangs at startup while mal is unreachable** *(tested, solved)*. It asks
+  Pocket-ID for its settings with no time limit, through Traefik and the proxy to
+  mal, and serves nothing until that ends: 319 s once, over 7 minutes another time.
+  If mal vanished abruptly (power, home internet), it stays stuck even after mal is
+  back, until the proxy is restarted. Set both on the proxy:
+  `NB_PROXY_MAX_DIAL_TIMEOUT=5s` and `NB_PROXY_RESPONSE_HEADER_TIMEOUT=30s`. The
+  server is then up within 36 s, and sites return by themselves. The first
+  setting alone, or a `request_timeout` on Pocket-ID's own service, does not help.
+  The cost: any public site that takes over 30 s to start answering is cut off.
+- **Geo-blocking also hits wash itself** *(seen live)*. NetBird on wash reaches Pocket-ID
+  by its public name, and Pangolin's country rules answered 401. `newt.nix` lets
+  wash's address through; the NetBird proxy needs the same exception in Phase 4.
+- **Geo-blocking fails closed.** Without its country database the proxy refuses
+  every request to a geo-blocked service. It downloads the database on first
+  start, so check that it arrived before moving traffic.
+- **AdGuard.** `netbird.victorbuch.com` needs its own rewrite to wash, like
+  `pangolin` has now. Without it, the wildcard sends devices to mal. There is no
+  smoothless.org rewrite today; check what else uses that zone before adding one.
+- **DNS leaks unless all of it goes through AdGuard** *(tested)*. Sending only the two
+  domains to mal leaves every other lookup with the local network's resolver, which
+  then sees site names. Decided: `admins` devices send all DNS to AdGuard over the
+  mesh, which also gives ad blocking everywhere. In NetBird that is a nameserver
+  group with `primary: true` and no domains. The only name still asked locally is
+  `netbird.victorbuch.com`, when the client starts.
+- **With mal off, `admins` devices have no DNS** *(tested)*. They stay connected to
+  NetBird, but no other name resolves until mal is back or NetBird is switched off,
+  which restores DNS at once. Do not add a public resolver as fallback: NetBird asks
+  both every time, so every lookup leaks.
+- **Both domains need registering** *(tested)*. Only names under
+  `netbird.victorbuch.com` are free. victorbuch.com and smoothless.org each need a
+  CNAME in Cloudflare from `validation.<domain>` to `netbird.victorbuch.com`. One
+  proxy serves both from a single certificate that covers the two wildcards.
+- **Ports on wash.** Pangolin's Gerbil holds UDP 51820 and 21820. The NetBird
+  proxy needs a different WireGuard port until Phase 5. STUN needs UDP 3478.
+  TCP 8443 is also taken there until Phase 5, so the proxy cannot listen on the 8443
+  that Phase 0 used.
+- **Traefik belongs to the Pangolin module.** Removing Pangolin removes Traefik's
+  setup as well, so Phase 5 must supply our own.
+- **Version drift.** Homebrew upgrades inara's client on every activation, so it
+  will run ahead of the server version in `flake.lock`.
+
+## Rules during the overlap
+
+- Pause `autoupgrade` on wash. mal still rebuilds from GitHub `main` on Sundays,
+  so push every step you want to keep before then.
+- Do not update `flake.lock`. mal would upgrade its half of the Pangolin tunnel
+  while wash stays behind, which has caused an outage before.
+- Cap Pangolin's memory with `MemoryMax` (2.5 GB to start with) before NetBird
+  starts on wash, and build wash's system on jayne rather
+  than on wash.
+- Each phase must meet its "Done when" before the next one starts.
+
+## Phase 0: test the risky parts
+
+Six throwaway NixOS containers: a fake wash, mal, LAN machine, public internet, and
+one device each for `admins` and `family`. The code is in
+[`netbird-phase0/`](netbird-phase0/); `run.sh` repeats every check except T7.
+
+| #   | Question                                                                    | Result                                                                    |
+| --- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| T1  | Does the proxy reach Caddy, and does Caddy pick the right site?             | **Yes**, with mal as a peer target, once Caddy has a catch-all site       |
+| T2  | Do victorbuch.com and smoothless.org both work through one proxy?           | **Yes**, once both are registered                                         |
+| T3  | With mal off, can a device still find `netbird.victorbuch.com` and connect? | **Yes**, also with all DNS through mal                                    |
+| T4  | Can `family` use the exit node without reaching the LAN or mal's SSH?       | **Yes**, but only with the `drop` policy. IPv6 not tested                 |
+| T5  | Does the backup admin log in while Pocket-ID is unreachable?                | **Yes**, also after a server restart, once the proxy has both timeouts    |
+| T6  | Does Caddy see the visitor's real address?                                  | **Yes**, through the separate port. Forged headers are ignored            |
+| T7  | Do the server and proxy fit in wash's memory beside capped Pangolin?        | **Yes**, by estimate: they need about 230 MB of wash's 4 GB               |
+| T8  | Does all DNS of `admins` go through mal, without leaks?                     | **Yes**, but with mal off there is no DNS until NetBird is switched off   |
+
+T7 was measured with 48 services (mal has 25 `public` and `sso` ones): server
+106 MB, proxy 121 MB at most, both without their location databases. wash itself
+was not measured. The estimate depends on the cap, since Pangolin has grown to
+about 3 GB there.
+
+Not covered, so check them on the real hosts: country rules, CrowdSec, large
+uploads, WebSockets, AdGuard itself (dnsmasq stood in for it), a real Pocket-ID
+login, the dashboard, `sso` logins, NetBird SSH, and phone or macOS clients. All-DNS
+was tested on Linux; browsers with their own secure DNS bypass it.
+
+**Done when:** every row has a result. Met.
+
+## Phase 1: server on wash
+
+Written: `modules/nixos/netbird-server.nix` (server, dashboard, Traefik routes), the
+AdGuard rewrite, Pangolin's memory cap, and `autoupgrade` off on wash. The public
+wildcard already points `netbird.victorbuch.com` at wash, and Traefik reuses its
+existing wildcard certificate. The proxy's own certificate waits for Phase 4.
+
+1. Add `netbird/relay_secret`, `netbird/store_key` and `netbird/cookie_key` to
+   `secrets/vps.yaml`. Without them wash does not build, so do this before pushing.
+2. Switch wash, then mal (for the AdGuard rewrite).
+3. Create the backup admin **on wash itself**, at `127.0.0.1:8081/api/setup`. That
+   call needs no login and makes the caller the owner, so Traefik refuses it from
+   outside.
+4. In the dashboard: set the address range to `10.77.0.0/16`, delete the "Default"
+   policy, and attach Pocket-ID.
+5. Back up `/var/lib/netbird` off wash. Peers and accounts live only there. Not
+   written yet: mal needs a way to fetch it.
+
+**Done when:** both logins work, the backup login works with Pocket-ID unreachable,
+and Pangolin's sites still load. Met on 2026-12-28: with the tunnel to mal cut, the
+server restarted in 30 s twice and the backup admin got in. Only step 5 is left.
+**Undo:** remove `netbird-server` from wash's `features`.
+
+## Phase 2: mal joins, sync goes live
+
+1. Write the sync with its VM test. A second run must change nothing.
+2. Join mal with a setup key. Tailscale stays on.
+3. Sync groups, access rules, the LAN route, mal's own LAN address, the exit node,
+   the `family` drop policy, DNS for both domains, and all DNS through AdGuard for
+   `admins`. Create the drop policy before the exit node. Run dry first and read the plan.
+4. Turn on NetBird SSH for `admins`. OpenSSH stays.
+5. Add the mesh range to Samba and qBittorrent, next to the Tailscale one.
+
+**Done when:** a test device outside the house opens a `private` service, reaches
+the LAN, uses the exit node, gets an SSH session, and passes a DNS leak test. A `family` test account can do
+none of the admin-only things.
+**Undo:** stop NetBird on mal; Tailscale still works.
+
+## Phase 3: move the devices
+
+1. jayne, through the `netbird` feature.
+2. inara, through the Homebrew cask. Add the `netbirdio/tap` tap, and drop the
+   `tailscale` package from `hosts/inara/configuration.nix`. Do not also enable
+   nix-darwin's NetBird service.
+3. Your phone, then invites for family.
+
+**Done when:** a week passes without needing Tailscale.
+**Undo:** turn Tailscale back on for that device.
+
+## Phase 4: move public traffic
+
+Create every proxy service up front. Traffic moves only when Traefik is told to
+pass a hostname to the NetBird proxy, so each step can be undone alone.
+
+1. Start `netbird-proxy`, with both timeouts from "Known traps", and sync all
+   `public` and `sso` records.
+2. Give Caddy the catch-all site, and port 8444 with the mesh range trusted.
+3. Feed Caddy's logs on mal to CrowdSec on wash, so scans are still detected.
+4. Move one unimportant service and watch it for a day.
+5. Move smoothless.org.
+6. Move the rest of victorbuch.com. Move `id.victorbuch.com` last, since other
+   logins depend on it.
+
+Check for each batch: the page loads, large uploads and WebSockets work, `sso`
+asks for a login, a blocked country is refused, and the service logs the visitor's
+real address.
+
+**Done when:** Pangolin has had no traffic for a week.
+**Undo:** remove the hostname from Traefik's passthrough list.
+
+## Phase 5: remove the old stack
+
+1. wash: delete Pangolin, Gerbil and their workarounds. Give Traefik its own
+   small config. Keep CrowdSec and the firewall bouncer.
+2. mal: delete `newt.nix`, `tailscale.nix`, the `homelab.tailscale` block, the
+   `pangolin` AdGuard rewrite and the Caddy trust for newt.
+3. jayne: delete the disabled `services.tailscale` block.
+4. Remove `100.64.0.0/10` from Samba and qBittorrent.
+5. Delete the Pangolin and Tailscale secrets, and remove the machines in
+   Tailscale's admin console.
+6. Update `CLAUDE.md`, `README.md`, `hosts/mal/README.md`, `docs/yubikey.md` and
+   the comments that name Pangolin.
+7. Turn `autoupgrade` back on for wash, and allow `flake.lock` updates again. First
+   give the upgrade job a time limit: one hung unnoticed from 2026-11-22 to
+   2026-12-28, because a job that never ends does not count as failed.
+
+**Done when:** `nix flake check --no-build` passes, a reboot of each server brings
+everything back, and a search for `pangolin|newt|tailscale` finds only history.

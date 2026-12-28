@@ -63,10 +63,11 @@ in
 
   # GC, store optimization, boot cleanup
 
-  # Weekly auto-upgrade, matching mal. Both ends of the pangolin tunnel have to
-  # move together: wash upgrading only on manual deploys is what let it jump
-  # 3.5 weeks of nixpkgs in one go on 2026-08-27 and break the tunnel.
-  autoupgrade.enable = true;
+  # Paused while NetBird and Pangolin run side by side; docs/netbird-migration.md
+  # Phase 5 turns it back on. Both ends of the pangolin tunnel have to move
+  # together, so flake.lock must not change until then either: a 3.5 week nixpkgs
+  # jump on one end broke the tunnel on 2026-08-27.
+  autoupgrade.enable = false;
 
   zramSwap.enable = true;
 
@@ -146,6 +147,10 @@ in
   # requiredBy on gerbil has to go too -- it plants a symlink in
   # traefik.service.requires/, which mkForce on traefik.requires cannot reach.
   systemd.services.gerbil.requiredBy = lib.mkForce [ ];
+
+  # NetBird shares this 3.8G box. Pangolin grows to about 3G before V8 gives up,
+  # so stop it earlier; systemd restarts it and traefik stays up meanwhile.
+  systemd.services.pangolin.serviceConfig.MemoryMax = "2500M";
 
   # gerbil only assigns wg0's address when it creates the interface. Finding
   # one left over from its last run ("WireGuard interface wg0 already exists"),
@@ -481,9 +486,11 @@ in
   # and the public edge. A capped build that fails just leaves the old
   # generation booted and retries next Sunday — cheap, compared to taking
   # pangolin down to finish an upgrade.
-  systemd.services.nixos-upgrade.serviceConfig = {
-    MemoryHigh = "1500M";
-    MemoryMax = "2G";
+  systemd.services.nixos-upgrade = lib.mkIf config.autoupgrade.enable {
+    serviceConfig = {
+      MemoryHigh = "1500M";
+      MemoryMax = "2G";
+    };
   };
 
   environment.systemPackages = with pkgs; [

@@ -43,7 +43,6 @@ in
     bat
 
     # TO BE MOVED LATER
-    tailscale
     #flutter
     #postman
     sops

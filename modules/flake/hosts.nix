@@ -122,6 +122,7 @@ let
         "handy"
         "localsend"
         "luciole"
+        "netbird"
         "syncthing"
         "system-tools"
         "activitywatch"
@@ -181,6 +182,7 @@ let
         "obsidian"
         "cli-tools"
         "localsend"
+        "netbird"
         "herdr"
       ];
       class = "darwin";

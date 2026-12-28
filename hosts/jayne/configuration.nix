@@ -23,6 +23,7 @@ in
       "timeout:1"
       "attempts:2"
     ];
+    # For PIA .ovpn imports
     networkmanager.plugins = with pkgs; [
       networkmanager-openvpn
     ];
@@ -61,13 +62,6 @@ in
     printing.enable = true;
     power-profiles-daemon.enable = true;
     upower.enable = true;
-
-    # VPN: Tailscale (mesh) + NetworkManager OpenVPN plugin (for PIA .ovpn imports)
-    tailscale = {
-      enable = false;
-      useRoutingFeatures = "client";
-      extraUpFlags = [ "--operator=${username}" ];
-    };
   };
   systemd.services.nscd.environment.NSNCD_WORKER_COUNT = "64";
 

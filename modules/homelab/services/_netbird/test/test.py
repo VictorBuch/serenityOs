@@ -98,7 +98,7 @@ api("POST", "groups", dict(name="by-hand"))
 unit = lambda: sh(mal, "systemctl start netbird-sync", 200)[0]
 report = lambda: sh(mal, "sleep 3; journalctl -u 'ntfy-job@*' -o cat --no-pager | grep -E '^netbird-sync(:| f)' | tail -1")[1]
 code = unit()
-check("the unit's first run applies everything", code == 0 and len(ours()) == 16, sh(mal, "journalctl -u netbird-sync -o cat --no-pager | tail -30")[1])
+check("the unit's first run applies everything", code == 0 and len(ours()) == 17, sh(mal, "journalctl -u netbird-sync -o cat --no-pager | tail -30")[1])
 check("a clean run is not reported", report() == "netbird-sync: clean run, nothing sent", report())
 before = events()
 code, out = sync()
@@ -130,6 +130,36 @@ def access(when):
     check(f"family reaches nothing else, {when}", not bad, bad)
     check(f"admins reach the LAN and SSH, {when}", tcp(owner, NAS, 80) and tcp(owner, MESH, 22))
 access("fresh")
+
+# --- NetBird SSH
+def nbssh(target, command):
+    """`netbird ssh` from the owner's device, logged in as the owner; no command means a shell."""
+    typed = "sleep 4; echo 'echo shell-of-$(whoami)'; sleep 2; echo exit; sleep 2" if not command else "true"
+    return sh(owner, f"""
+        rm -f /tmp/out /tmp/in; touch /tmp/out; mkfifo /tmp/in
+        script -qfec 'netbird-nb ssh --no-browser {target} {command}' /tmp/out < /tmp/in >/dev/null 2>&1 & ssh=$!
+        exec 3>/tmp/in
+        for _ in $(seq 40); do
+          url=$(grep -aoE 'https://[^[:space:]]*/oauth2/auth[?][^[:space:]]*' /tmp/out | head -1); [ -n "$url" ] && break; sleep 0.5
+        done
+        python3 /etc/browser.py "$url" a@b.test Some-Password1! > /tmp/browser 2>&1
+        ({typed}) >&3; sleep 3; exec 3>&-
+        timeout 20 tail --pid=$ssh -f /dev/null; kill $ssh 2>/dev/null
+        cat /tmp/out; echo "--- browser"; cat /tmp/browser""", 100)[1]
+banner = lambda host: sh(owner, f"timeout 5 nc {host} 22 </dev/null | head -1")[1]
+check("the mesh address answers with NetBird SSH, the LAN address with OpenSSH", "OpenSSH" not in banner(MESH) and "OpenSSH" in banner(MALLAN), (banner(MESH), banner(MALLAN)))
+out = nbssh(f"serenity@{MESH}", "id -un")
+check("SSH: refused while the person is not in admins", "\nserenity" not in out and "http://localhost:53000/" in out, out)
+me = next(u for u in api("GET", "users") if u.get("email") == "a@b.test")
+api("PUT", f"users/{me['id']}", dict(role=me["role"], is_blocked=False, auto_groups=[G["nix-admins"]])); time.sleep(8)
+out = nbssh(f"serenity@{MESH}", "id -un")
+check("SSH: admins run a command as serenity", "\nserenity" in out, out + sh(mal, "journalctl -u netbird -o cat --no-pager | tail -20")[1])
+out = nbssh(f"serenity@{MESH}", "")
+check("SSH: and get a shell", "\nshell-of-serenity" in out, out + sh(mal, "journalctl -u netbird -o cat --no-pager | tail -20")[1])
+for user in ("root", "other"):
+    out = nbssh(f"{user}@{MESH}", "id -un")
+    check(f"SSH: not as {user}", f"\n{user}" not in out and "http://localhost:53000/" in out, out)
+check("the SSH rule is not a difference on the next run", "nothing to change" in sync()[1])
 
 def asked(m, name):
     sh(m, f"getent ahostsv4 {name}"); time.sleep(1)

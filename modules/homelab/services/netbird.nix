@@ -125,6 +125,15 @@
                 "res-lan"
               ];
             };
+            # Without authorized_groups, every user could log in as any account.
+            # It goes by the person's group in the dashboard, not the device's.
+            admins-ssh.rule = {
+              protocol = "netbird-ssh";
+              ports = [ "22" ];
+              sources = [ "admins" ];
+              destinations = [ "servers" ];
+              authorized_groups.admins = [ config.user.userName ];
+            };
             family-caddy.rule = {
               protocol = "tcp";
               ports = [ "443" ];
@@ -193,6 +202,9 @@
               # Its resolver takes port 53 on the mesh address. Started before
               # AdGuard, that would keep AdGuard, and the home's DNS, from starting.
               DisableDNS = true;
+              # Takes over port 22 on the mesh address only. OpenSSH keeps the LAN
+              # address, which admins reach over the mesh too.
+              ServerSSHAllowed = true;
             };
           };
         };

@@ -130,6 +130,8 @@ class Sync:
                 elif field == "nameservers":
                     value = sorted(f"{n['ip']}:{n['port']}" for n in value or [])
                     value = [v.replace(f"{self.peer_ip}:", SELF + ":") for v in value]
+                elif field == "authorized_groups":
+                    value = {self.group_names.get(g, g): sorted(users) for g, users in (value or {}).items()}
                 elif field == "address":
                     value = (value or "").removesuffix("/32")
                 elif field in ("ports", "domains"):
@@ -181,6 +183,8 @@ class Sync:
             return sorted(PREFIX + g for g in value)
         if field in ("ports", "domains", "nameservers"):
             return sorted(value)
+        if field == "authorized_groups":  # {group: [accounts on the machine]}
+            return {PREFIX + g: sorted(users) for g, users in value.items()}
         return value
 
     # --- names -> request body --------------------------------------------
@@ -191,6 +195,8 @@ class Sync:
             for field, value in source.items():
                 if field in GROUP_FIELDS:
                     value = [self.group_ids[g] for g in value]
+                elif field == "authorized_groups":
+                    value = {self.group_ids[g]: users for g, users in value.items()}
                 elif field == "peer" and value == SELF:
                     value = self.self_id
                 elif field == "peers":
@@ -336,6 +342,8 @@ def show(changes, deletes):
                 r = value[0]
                 ports = " " + ",".join(r["ports"]) if r["ports"] else ""
                 print(f"      {r['action']} {r['protocol']}{ports}: {', '.join(r['sources'])} -> {', '.join(r['destinations'])}")
+                for group, users in r["authorized_groups"].items():
+                    print(f"      {group} log in as: {', '.join(users) or 'anyone'}")
             elif value != DEFAULTS[kind].get(field):
                 print(f"      {field}: {text(value)}")
     for kind, name, _, _ in deletes:

@@ -37,6 +37,8 @@ let
     services.resolved.settings.Resolve.DNS = ip.inet;
     environment.etc."resolv.conf".text = lib.mkForce null;
     environment.etc."resolv.conf".source = lib.mkForce "/run/systemd/resolve/stub-resolv.conf";
+    environment.etc."browser.py".source = ./browser.py;
+    environment.systemPackages = [ pkgs.python3 ];
   };
 
   site = name: {
@@ -168,6 +170,7 @@ pkgs.testers.runNixOSTest {
     mal = {
       imports = [
         ./sops-stub.nix
+        { options.user.userName = lib.mkOption { default = "serenity"; }; }
         (import ../../../facts.nix).flake.modules.nixos.homelab-facts
         (import ../../../records.nix).flake.modules.nixos.homelab
         (import ../../netbird.nix).flake.modules.nixos.homelab
@@ -213,6 +216,9 @@ pkgs.testers.runNixOSTest {
         extraCommands = "iptables -I nixos-fw 1 -i eth1 -p tcp --syn -j DROP";
       };
       services.openssh.enable = true;
+      users.users = lib.genAttrs [ "serenity" "other" ] (_: {
+        isNormalUser = true;
+      });
       # As in storage.nix, but printing the message instead of sending it.
       systemd.services."ntfy-job@" = {
         path = [ pkgs.jq ];

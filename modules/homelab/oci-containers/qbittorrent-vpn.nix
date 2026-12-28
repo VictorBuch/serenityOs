@@ -74,10 +74,10 @@
                 PIA_LOCATIONS = cfg.pia.locations;
                 PS_CLIENT = "qbittorrent";
                 PS_URL = "http://localhost:8080";
-                # 100.64.0.0/10 is Tailscale's CGNAT range — required so packets
-                # from tailnet peers (e.g. Inara → mal:8081) aren't dropped by
+                # 100.64.0.0/10 is Tailscale's CGNAT range, the last one NetBird's —
+                # required so packets from mesh peers (e.g. Inara → mal:8081) aren't dropped by
                 # pia-tun's killswitch after DNAT into the container netns.
-                LOCAL_NETWORKS = "192.168.0.0/24,10.0.0.0/24,100.64.0.0/10";
+                LOCAL_NETWORKS = "192.168.0.0/24,10.0.0.0/24,100.64.0.0/10,${config.homelab.netbird.range}";
                 PF_ENABLED = "true";
                 DNS = "pia";
                 LOG_LEVEL = "info";

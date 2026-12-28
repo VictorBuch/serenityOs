@@ -5,7 +5,7 @@ side. The reasons are in
 [ADR 0001](adr/0001-netbird-replaces-pangolin-and-tailscale.md).
 
 **Status:** Phase 0 finished on 2026-12-28. Phase 1 is finished and live since 2026-12-28.
-Phase 2: the sync is written and tested (step 1); nothing is applied yet. Facts marked *(tested)* were seen on NetBird 0.83.2,
+Phase 2: mal has joined and the sync is live; steps 4 and 5 and the final checks remain. Facts marked *(tested)* were seen on NetBird 0.83.2,
 which `flake.lock` pins, and on 0.85.2; the rest come from the docs and
 source.
 
@@ -245,12 +245,13 @@ The copy only works with the `netbird/store_key` it was made with, from
    ```
 2. Switch mal. It joins with its setup key, and the `netbird-sync` unit applies the
    plan on every switch and boot, and daily at 06:30. Tailscale stays on.
-   Written and tested, not yet switched.
+   Live since 2026-12-28. A user's auto-assigned groups only reach devices that join
+   later, unless user group propagation is on; otherwise add the group to the device.
 3. Sync groups, access rules, the LAN route, mal's own LAN address, the exit node,
    the `family` drop policy, DNS for both domains, and all DNS through AdGuard for
    `admins`. Create the drop policy before the exit node. Run dry first and read the plan.
 4. Turn on NetBird SSH for `admins`. OpenSSH stays.
-5. Add the mesh range to Samba and qBittorrent, next to the Tailscale one.
+5. Add the mesh range to Samba and qBittorrent, next to the Tailscale one. Written.
 
 **Done when:** a test device outside the house opens a `private` service, reaches
 the LAN, uses the exit node, gets an SSH session, and passes a DNS leak test. A `family` test account can do

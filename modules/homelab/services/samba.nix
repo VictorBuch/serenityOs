@@ -159,6 +159,7 @@
           default = [
             "192.168.0.0/24" # LAN
             "100.64.0.0/10" # Tailscale CGNAT range
+            config.homelab.netbird.range
             "127.0.0.1"
           ];
           description = ''

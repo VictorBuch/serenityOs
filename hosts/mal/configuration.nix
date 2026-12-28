@@ -206,6 +206,10 @@ in
 
   # List packages installed in system profile. To search, run:
   # $ nix search wget
+  # WannaShare's script needs awk, which its own module leaves out. Without it old
+  # snapshots are never deleted. Drop this once that module adds gawk.
+  systemd.services.wannashare-snapshot-prune.path = [ pkgs.gawk ];
+
   environment.systemPackages = with pkgs; [
     herdr-core
     neovim

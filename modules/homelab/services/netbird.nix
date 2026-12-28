@@ -214,6 +214,11 @@
           "net.ipv6.conf.all.forwarding" = lib.mkForce true;
         };
         homelab.ports.netbird = [ config.services.netbird.clients.default.port ];
+        # The client reads its settings only when it starts, and the module does not
+        # restart it when they change.
+        systemd.services.netbird.restartTriggers = [
+          config.environment.etc."netbird/config.d/50-nixos.json".source
+        ];
         # The module waits for the server without limit, which would hang a switch.
         systemd.services.netbird-login.serviceConfig.TimeoutStartSec = "3min";
 

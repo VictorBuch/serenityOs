@@ -2,8 +2,18 @@
 # OnSuccess=/OnFailure= hook: report a failed job, or one that logged warnings, to ntfy.
 # A clean run stays silent. systemd passes the $MONITOR_* vars; to test against a past run:
 #   DRY_RUN=1 MONITOR_UNIT=snapraid-sync.service MONITOR_INVOCATION_ID=<id> [MONITOR_SERVICE_RESULT=exit-code] ntfy-job.sh
-set -uo pipefail
+# +e because NixOS starts unit scripts with -e, and a grep without a match is fine here.
+set +e -uo pipefail
 NTFY_URL="${NTFY_URL:-http://localhost:8033/mal-jobs}"
+# systemd leaves out $MONITOR_* when a job names this hook for both OnSuccess= and
+# OnFailure=, as ours do. The unit then has to be asked itself.
+if [[ -z ${MONITOR_INVOCATION_ID:-} && -n ${JOB_UNIT:-} ]]; then
+  show() { systemctl show -P "$1" "$JOB_UNIT"; }
+  MONITOR_UNIT=$JOB_UNIT
+  MONITOR_INVOCATION_ID=$(show InvocationID)
+  MONITOR_SERVICE_RESULT=$(show Result)
+  MONITOR_EXIT_STATUS=$(show ExecMainStatus)
+fi
 id=${MONITOR_INVOCATION_ID:?}
 name=${MONITOR_UNIT%.service}
 result=${MONITOR_SERVICE_RESULT:-success}

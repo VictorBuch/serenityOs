@@ -138,6 +138,7 @@
           curl
         ];
         environment.NTFY_URL = "${ntfy}/mal-jobs";
+        environment.JOB_UNIT = "%i";
         script = builtins.readFile ./ntfy-job.sh;
         serviceConfig.Type = "oneshot";
       };

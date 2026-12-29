@@ -15,6 +15,7 @@ import datetime
 import ipaddress
 import json
 import sys
+import typing
 import urllib.error
 import urllib.request
 
@@ -53,6 +54,60 @@ RULE = {
     "sourceResource": None, "destinationResource": None, "authorized_groups": {},
 }
 GROUP_FIELDS = ("groups", "sources", "destinations", "peer_groups", "access_control_groups", "login")
+
+
+class Field(typing.NamedTuple):
+    """How a field differs between the state, NetBird and the form they are compared in, which
+    has names instead of ids. Each gets the Sync and a value. `write` undoes `read`."""
+    want: typing.Callable = lambda sync, value: value  # state -> compared
+    read: typing.Callable = lambda sync, value: value  # NetBird -> compared
+    write: typing.Callable = lambda sync, value: value  # compared -> NetBird
+
+
+IN_ORDER = Field(want=lambda sync, v: sorted(v), read=lambda sync, v: sorted(v or []))
+# A field that is not here is the same everywhere.
+FIELDS = {
+    **dict.fromkeys(GROUP_FIELDS, Field(
+        want=lambda sync, v: sorted(PREFIX + g for g in v),
+        read=lambda sync, v: sorted(sync.group_name(g["id"] if isinstance(g, dict) else g) for g in v or []),
+        write=lambda sync, v: [sync.group_ids[g] for g in v],
+    )),
+    "authorized_groups": Field(  # {group: [accounts on the machine]}
+        want=lambda sync, v: {PREFIX + g: sorted(users) for g, users in v.items()},
+        read=lambda sync, v: {sync.group_name(g): sorted(users) for g, users in (v or {}).items()},
+        write=lambda sync, v: {sync.group_ids[g]: users for g, users in v.items()},
+    ),
+    "peer": Field(
+        read=lambda sync, v: sync.peer_names.get(v, v),
+        write=lambda sync, v: sync.self_id if v == SELF else v,
+    ),
+    "peers": Field(
+        read=lambda sync, v: sorted(sync.peer_names.get(p["id"], p["name"]) for p in v or []),
+        write=lambda sync, v: [sync.self_id for _ in v],  # the state can name no other
+    ),
+    "nameservers": Field(
+        want=lambda sync, v: sorted(v),
+        read=lambda sync, v: sorted(
+            f"{SELF if n['ip'] == sync.peer_ip else n['ip']}:{n['port']}" for n in v or []
+        ),
+        write=lambda sync, v: [
+            {"ip": ip, "ns_type": "udp", "port": int(port)}
+            for ip, port in (n.replace(SELF + ":", f"{sync.peer_ip}:").rsplit(":", 1) for n in v)
+        ],
+    ),
+    "rules": Field(
+        want=lambda sync, v: [sync.want(r) for r in v],
+        read=lambda sync, v: [sync.pick(r, RULE) for r in v or []],
+        write=lambda sync, v: [sync.fill(r) for r in v],
+    ),
+    "address": Field(
+        want=lambda sync, v: v.removesuffix("/32"),
+        read=lambda sync, v: (v or "").removesuffix("/32"),
+    ),
+    "ports": IN_ORDER,
+    "domains": IN_ORDER,
+    "countries": IN_ORDER,
+}
 
 
 class Refused(Exception):
@@ -190,40 +245,24 @@ class Sync:
         self.group_ids = {name: o["id"] for name, o in self.live["groups"]}
         self.group_names = {o["id"]: name for name, o in self.live["groups"]}
 
+    def group_name(self, id):
+        return self.group_names.get(id, id)
+
+    def pick(self, source, defaults):
+        out = {}
+        for field, default in defaults.items():
+            value = FIELDS.get(field, Field()).read(self, source.get(field))
+            # NetBird leaves out or nulls what is empty; the state writes it out.
+            out[field] = type(default)() if value is None and default is not None else value
+        return out
+
     def view(self, kind, obj):
         """The object as the state would write it, with names instead of ids."""
-        def group_list(value):
-            ids = [g["id"] if isinstance(g, dict) else g for g in value or []]
-            return sorted(self.group_names.get(i, i) for i in ids)
-
-        def pick(source, defaults):
-            out = {}
-            for field, default in defaults.items():
-                value = source.get(field)
-                if field in GROUP_FIELDS:
-                    value = group_list(value)
-                elif field == "peer":
-                    value = self.peer_names.get(value, value)
-                elif field == "rules":
-                    value = [pick(r, RULE) for r in value or []]
-                elif field == "nameservers":
-                    value = sorted(f"{n['ip']}:{n['port']}" for n in value or [])
-                    value = [v.replace(f"{self.peer_ip}:", SELF + ":") for v in value]
-                elif field == "authorized_groups":
-                    value = {self.group_names.get(g, g): sorted(users) for g, users in (value or {}).items()}
-                elif field == "address":
-                    value = (value or "").removesuffix("/32")
-                elif field in ("ports", "domains"):
-                    value = sorted(value or [])
-                # NetBird leaves out or nulls what is empty; the state writes it out.
-                out[field] = type(default)() if value is None and default is not None else value
-            return out
-
         if kind == "services":
             return self.service_view(obj)
-        view = pick(obj, DEFAULTS[kind])
-        if kind == "groups":
-            view["peers"] = sorted(self.peer_names.get(p["id"], p["name"]) for p in obj.get("peers") or [])
+        view = self.pick(obj, DEFAULTS[kind])
+        if kind == "groups":  # no default: members the state does not list are not a difference
+            view["peers"] = FIELDS["peers"].read(self, obj.get("peers"))
         return view
 
     def service_view(self, obj):
@@ -236,11 +275,14 @@ class Sync:
         live = {k: v for k, v in obj.items() if k not in ignore}
         live["targets"] = [{k: v for k, v in t.items() if k != "host"} for t in live.get("targets") or []]
         return {
-            "domain": obj["domain"], "port": port, "login": sorted(self.group_names.get(g, g) for g in login),
-            "countries": sorted(countries), "other": differences(live, expected),
+            "domain": obj["domain"], "port": port, "login": FIELDS["login"].read(self, login),
+            "countries": FIELDS["countries"].read(self, countries), "other": differences(live, expected),
         }
 
     # --- state -> names ---------------------------------------------------
+
+    def want(self, source):
+        return {f: FIELDS.get(f, Field()).want(self, v) for f, v in source.items()}
 
     def wanted(self, kind):
         """What the state asks for: {name: view}, in the order to apply it."""
@@ -263,60 +305,35 @@ class Sync:
             view = dict(DEFAULTS[kind])
             view.update({k: v for k, v in given.items() if k not in CHILDREN or kind != "networks"})
             if kind == "policies":
-                rule = {**RULE, "name": full, **view.pop("rule")}
-                view["rules"] = [{f: self.prefixed(f, v) for f, v in rule.items()}]
-            if kind == "resources":
-                view["address"] = view["address"].removesuffix("/32")
-            out[full] = {f: self.prefixed(f, v) for f, v in view.items()}
+                view["rules"] = [{**RULE, "name": full, **view.pop("rule")}]
+            out[full] = self.want(view)
         if kind == "policies":
             return dict(sorted(out.items(), key=lambda p: (p[1]["rules"][0]["action"] != "drop", p[0])))
         return out
 
-    @staticmethod
-    def prefixed(field, value):
-        if field in GROUP_FIELDS:
-            return sorted(PREFIX + g for g in value)
-        if field in ("ports", "domains", "nameservers", "countries"):
-            return sorted(value)
-        if field == "authorized_groups":  # {group: [accounts on the machine]}
-            return {PREFIX + g: sorted(users) for g, users in value.items()}
-        return value
-
     # --- names -> request body --------------------------------------------
+
+    def fill(self, source):
+        out = {}
+        for field, value in source.items():
+            value = FIELDS.get(field, Field()).write(self, value)
+            # The server rejects some fields when they are sent but empty.
+            if value not in (None, {}, "") or field == "description":
+                out[field] = value
+        for field in ("ports", "port_ranges"):
+            if not out.get(field):
+                out.pop(field, None)
+        return out
 
     def body(self, kind, name, view, live):
         if kind == "services":
-            login = [self.group_ids[g] for g in view["login"]]
+            login = FIELDS["login"].write(self, view["login"])
             return {"name": name, **service_body(view["domain"], view["port"], login, view["countries"], self.self_id)}
 
-        def fill(source):
-            out = {}
-            for field, value in source.items():
-                if field in GROUP_FIELDS:
-                    value = [self.group_ids[g] for g in value]
-                elif field == "authorized_groups":
-                    value = {self.group_ids[g]: users for g, users in value.items()}
-                elif field == "peer" and value == SELF:
-                    value = self.self_id
-                elif field == "peers":
-                    value = [self.self_id for _ in value]
-                elif field == "rules":
-                    value = [fill(r) for r in value]
-                elif field == "nameservers":
-                    pairs = [v.replace(SELF + ":", f"{self.peer_ip}:").rsplit(":", 1) for v in value]
-                    value = [{"ip": ip, "ns_type": "udp", "port": int(port)} for ip, port in pairs]
-                # The server rejects some fields when they are sent but empty.
-                if value not in (None, {}, "") or field == "description":
-                    out[field] = value
-            for a, b in (("peer", "peer_groups"), ("network", "domains")):
-                if kind in ("routers", "routes") and out.get(a) and not out.get(b):
-                    out.pop(b, None)
-            for field in ("ports", "port_ranges"):
-                if not out.get(field):
-                    out.pop(field, None)
-            return out
-
-        out = fill(view)
+        out = self.fill(view)
+        for a, b in (("peer", "peer_groups"), ("network", "domains")):
+            if kind in ("routers", "routes") and out.get(a) and not out.get(b):
+                out.pop(b, None)
         if kind != "routers":
             out[LABELS.get(kind, "name")] = name.rpartition("/")[2]
         if kind == "groups" and live:

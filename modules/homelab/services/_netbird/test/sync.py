@@ -49,6 +49,13 @@ class NetBird:
         known = {id for objects in self.objects.values() for id in objects}
         if unknown := set(re.findall(r'"(id\d+)"', json.dumps([path.split("/"), body]))) - known:
             raise sync.Refused(f"{method} {path} names {unknown}, which do not exist")
+        if '"self' in json.dumps(body):
+            raise sync.Refused(f"{method} {path} says 'self', which only the state does")
+        for part in [body or {}, *(body or {}).get("rules", [])]:
+            login = part.get("auth", {}).get("bearer_auth", {}).get("distribution_groups", [])
+            groups = [*login, *part.get("authorized_groups", {}), *(g for f in sync.GROUP_FIELDS for g in part.get(f, []))]
+            if wrong := set(groups) - self.objects.get("groups", {}).keys():
+                raise sync.Refused(f"{method} {path} has groups that are no ids: {wrong}")
         if method == "POST":
             kind, id = path, f"id{next(self.ids)}"
         else:
@@ -248,6 +255,22 @@ twin = next(o for o in good["policies"].values() if o["name"].startswith("nix-")
 used("POST", "policies", {k: v for k, v in twin.items() if k != "id"})
 assert f"- delete policies {twin['name']}" in synced(used, STATE)
 assert used.objects == good
+
+# The same lists in another order.
+def backwards(value):
+    if isinstance(value, dict):
+        return {k: backwards(v) for k, v in value.items()}
+    return [backwards(v) for v in reversed(value)] if isinstance(value, list) else value
+
+
+used.objects = backwards(good)
+settled(used)
+used.objects = copy.deepcopy(good)
+
+# Two nameservers, one of them mal, are in the same order on both sides.
+two = {"primary": True, "nameservers": ["self:53", "9.9.9.9:53"], "groups": []}
+synced(used, changed("nameservers/x", two))
+settled(used, changed("nameservers/x", two))
 
 # --- order: the drop policy closes what the exit node and the other rules would open
 fresh = NetBird()

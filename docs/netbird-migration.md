@@ -165,7 +165,8 @@ Vaultwarden runs on mal.
 - **Browsers share connections between sites.** A browser reuses one HTTP/2 connection
   for every name its certificate covers. With a wildcard on both sides, a login at
   `netbird.victorbuch.com` could arrive at the proxy, which answers 404 *(tested)*. So
-  the proxy's certificate names each site, and `netbird.*` has one of its own.
+  the proxy's certificate names each site, and `netbird.*` has one of its own. Traefik
+  cannot request that one: it skips names its wildcard covers, so `security.acme` does.
   Pangolin's wildcard stays until Phase 5: while a browser has a Pangolin site open, a
   moved site may still load through Pangolin.
 - **NetBird's country rules allow no exceptions** *(seen in the source)*. An allowed
@@ -330,8 +331,10 @@ sync of `public` and `sso` records. `homelab.netbird.publish` on mal and
    2. On wash, make the proxy's token, in `bash`:
       `sudo -u netbird-server $(sed -n 's/^ExecStart=//p' /etc/systemd/system/netbird-server.service) token create --name proxy`.
       Put it in `secrets/vps.yaml` as `netbird/proxy_token`. wash does not build without it.
-   3. Switch wash. This also starts the certificate for all sites; wait until
-      `systemctl status acme-netbird-proxy` says it is done.
+   3. Switch wash. NetBird's own address may show a certificate warning for a few minutes,
+      until its new certificate arrives. Then check that it names one host:
+      `echo | openssl s_client -connect netbird.victorbuch.com:443 2>/dev/null | openssl x509 -noout -ext subjectAltName`.
+      The certificate for all sites is requested too: `journalctl -u '*netbird-proxy*'`.
    4. In the dashboard, add both domains to the reverse proxy and validate them, and give
       the sync's service user the role `admin`.
 2. Set `homelab.netbird.publish = true` and switch mal. Visitors still go to Pangolin.

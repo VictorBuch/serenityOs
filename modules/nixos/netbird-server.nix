@@ -143,18 +143,34 @@
         }
       ];
 
+      # A certificate for this name alone. With the wildcard, a browser would send
+      # requests for sites served by netbird-proxy over this connection (see
+      # netbird-proxy.nix). Traefik would not request it: the wildcard covers the name.
+      security.acme.certs.${host} = {
+        dnsProvider = "cloudflare";
+        dnsResolver = "1.1.1.1:53";
+        environmentFile = config.sops.templates."acme-cloudflare.env".path; # netbird-proxy.nix
+        group = config.services.traefik.group;
+        reloadServices = [ "traefik.service" ]; # which restarts it, as it cannot reload
+      };
+      systemd.services.traefik = {
+        wants = [ "acme-${host}.service" ];
+        after = [ "acme-${host}.service" ];
+      };
+      services.traefik.dynamicConfigOptions.tls.certificates = [
+        {
+          certFile = "/var/lib/acme/${host}/fullchain.pem";
+          keyFile = "/var/lib/acme/${host}/key.pem";
+        }
+      ];
+
       services.traefik.dynamicConfigOptions.http =
         let
           secure = rule: service: {
             rule = "Host(`${host}`)${rule}";
             inherit service;
             entryPoints = [ "websecure" ];
-            # Not the wildcard: a browser would then send requests for sites served by
-            # netbird-proxy over this connection (see netbird-proxy.nix).
-            tls = {
-              certResolver = "letsencrypt";
-              domains = [ { main = host; } ];
-            };
+            tls = { }; # the certificate below; Traefik prefers it over the wildcard
           };
         in
         {

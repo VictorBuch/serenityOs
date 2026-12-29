@@ -281,6 +281,13 @@ in
       config.config_paths.data_dir = "/var/lib/crowdsec";
       config.api.server.online_client.credentials_path = "/var/lib/crowdsec/online_api_credentials.yaml";
 
+      # Bans whoever opens 40 different addresses in a burst, also when all of them work.
+      # SparkyFitness does that on every start. Still listed as an alert, without a ban.
+      simulation = {
+        simulation = false;
+        exclusions = [ "crowdsecurity/http-crawl-non_statics" ];
+      };
+
       acquisitions = [
         {
           source = "journalctl";

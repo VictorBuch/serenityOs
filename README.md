@@ -6,7 +6,7 @@ Personal NixOS / nix-darwin flake for my machines.
 | ----- | --------------------- | -------------------------------------- |
 | jayne | NixOS, x86_64         | Desktop workstation                    |
 | mal   | NixOS, x86_64         | Homelab server (192.168.0.243)         |
-| wash  | NixOS, x86_64         | Public VPS running Pangolin            |
+| wash  | NixOS, x86_64         | Public VPS running NetBird's server    |
 | inara | nix-darwin, aarch64   | MacBook                                |
 
 ## Install

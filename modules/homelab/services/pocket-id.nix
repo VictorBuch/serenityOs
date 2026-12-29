@@ -32,7 +32,7 @@
       config = {
 
         # The OIDC IdP itself: must never sit behind an auth screen or
-        # Pangolin/qui/fileflows logins deadlock.
+        # NetBird/qui/fileflows logins deadlock.
         homelab.records.pocket-id = {
           subdomain = "id";
           port = 1411;

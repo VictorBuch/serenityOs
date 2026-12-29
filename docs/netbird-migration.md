@@ -191,11 +191,11 @@ Vaultwarden runs on mal.
 
 - **Traefik prefers its own routes** *(seen live)*. An HTTP route for an exact hostname
   beats a passthrough route for it, whatever the priority, so Pangolin kept `tools` after
-  it had moved. Once a site has moved, a separate entry point on 443 sorts by name first,
-  and Traefik's own sites listen behind it on `127.0.0.1:8447`.
+  it had moved. Until Phase 5, a separate entry point on 443 sorted by name first. Never
+  give a public site an HTTP route on wash.
 - **A switch could leave Traefik on its old settings** *(seen live)*. Gerbil's `Upholds=`
-  starts it again before the new units are loaded. `stopIfChanged = false` on both closes
-  that gap; after a rollback to an older version, restart Traefik by hand.
+  starts it again before the new units are loaded. `stopIfChanged = false` closes that gap.
+  After undoing Phase 5, check that Traefik runs with the new settings, or restart it.
 - **NetBird's rules for mal itself know ports, not addresses** *(tested)*. Family may use
   443 on mal, so an address of its own did not keep them out of `admins` sites. Those are
   on port 8446; the firewall leads 443 on `10.78.0.1` there. Ports opened on the LAN with
@@ -374,19 +374,26 @@ real address.
 
 ## Phase 5: remove the old stack
 
-1. wash: delete Pangolin, Gerbil and their workarounds. Give Traefik its own
-   small config. Keep CrowdSec and the firewall bouncer.
-2. mal: delete `newt.nix`, `tailscale.nix`, the `homelab.tailscale` block, the
-   `pangolin` AdGuard rewrite and the Caddy trust for newt.
-3. jayne: nothing left; its `services.tailscale` block went in Phase 3.
-4. Remove `100.64.0.0/10` from Samba and qBittorrent.
-5. Delete the Pangolin and Tailscale secrets, and remove the machines in
-   Tailscale's admin console.
-6. Update `CLAUDE.md`, `README.md`, `hosts/mal/README.md`, `docs/yubikey.md` and
-   the comments that name Pangolin.
-7. Turn `autoupgrade` back on for wash, and allow `flake.lock` updates again. First
-   give the upgrade job a time limit: one hung unnoticed from 2026-11-22 to
+Written in one commit, not live. Push it only when Phase 4 is done: it removes Pangolin and
+passes every site to NetBird, so there is no `moved` list to go back to.
+
+1. Push, and switch wash first, then mal. Between the two, mal only logs that it cannot
+   reach Pangolin. Open connections through wash break once.
+2. Check: a public site, an `sso` site, `id.victorbuch.com`, NetBird's dashboard, and
+   `http://` going to `https://`. Reboot each server and check again.
+3. On wash, `sudo cscli metrics show acquisition` shows parsed lines for `traefik` and
+   `netbird-proxy`.
+4. Delete `tailscale:` and `pangolin:` from `secrets/secrets.yaml`, `pangolin:` from
+   `secrets/vps.yaml`, and mal from Tailscale's admin console.
+5. In Cloudflare, nothing changes: every name already points to wash.
+6. After a week, delete `/var/lib/pangolin` on wash, and `/var/lib/tailscale` and
+   `/var/lib/newt` on mal.
+7. `flake.lock` may be updated again. wash is back on the weekly rebuild, and on both
+   servers a rebuild now fails after 6 hours: one hung unnoticed from 2026-11-22 to
    2026-12-28, because a job that never ends does not count as failed.
+
+**Undo:** revert the commit and switch wash, then mal. Works until step 4 deletes the
+secrets and step 6 the data.
 
 **Done when:** `nix flake check --no-build` passes, a reboot of each server brings
 everything back, and a search for `pangolin|newt|tailscale` finds only history.

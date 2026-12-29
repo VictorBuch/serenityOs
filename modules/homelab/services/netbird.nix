@@ -288,11 +288,6 @@
             };
           };
         };
-        # NetBird's and Tailscale's modules both set these, and clash.
-        boot.kernel.sysctl = {
-          "net.ipv4.conf.all.forwarding" = lib.mkForce true;
-          "net.ipv6.conf.all.forwarding" = lib.mkForce true;
-        };
         homelab.ports.netbird = [
           config.services.netbird.clients.default.port
           cfg.proxyPort

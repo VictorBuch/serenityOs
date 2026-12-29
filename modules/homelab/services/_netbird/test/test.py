@@ -229,6 +229,12 @@ code, out = sh(wash, "cd /var/lib/crowdsec-test && cscli -c config.yaml decision
 banned = {d["value"] for a in json.loads(out or "null") or [] for d in a["decisions"]} if code == 0 else out
 log = sh(wash, "journalctl -u crowdsec-test -o cat --no-pager | tail -15; journalctl --all -u netbird-proxy --no-pager | grep missing | tail -4")[1]
 check("scan: only the scanner is banned, whatever its URLs say", banned == {US} and codes.split() == ["404"] * 15, f"{banned} {codes}\n{log}")
+sh(inet, f"for i in $(seq 15); do curl -sS -m 9 -o /dev/null --interface {CZ} https://netbird.{DOMAIN}/api/missing$i/x; done")
+time.sleep(8)
+out = sh(wash, "cd /var/lib/crowdsec-test && cscli -c config.yaml decisions list -o json")[1]
+check("scan: also of NetBird itself, through Traefik", f'"value": "{CZ}"' in out, out[-600:] + sh(wash, "journalctl -u traefik --no-pager | tail -5")[1])
+out = [sh(inet, f"curl -sS -m 9 -o /dev/null -w '%{{http_code}} %{{redirect_url}}' http://{h}.{DOMAIN}/a")[1] for h in ("one", "netbird")]
+check("http is sent on to https", out == [f"301 https://{h}.{DOMAIN}/a" for h in ("one", "netbird")], out)
 
 browse = lambda: sh(inet, f"python3 /etc/browser.py https://login.{DOMAIN}/ a@b.test Some-Password1!")[1]
 check("sso: without a login there is no site", "service login" not in visit(f"login.{DOMAIN}", CZ))

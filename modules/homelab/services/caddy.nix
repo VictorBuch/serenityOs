@@ -26,14 +26,10 @@
         );
 
       # --- HELPER FUNCTIONS ---
-      # Client IP: use {client_ip}, never {remote_host}. newt targets Caddy at
-      # localhost:443, so {remote_host} is 127.0.0.1 for every tunnelled request —
-      # it would stamp the loopback address onto all internet traffic and defeat
-      # any backend check that keys on the client address (Home Assistant's
-      # `local_only` webhooks, for one). {client_ip} resolves through the global
-      # `trusted_proxies` allowlist below, so it yields the real client from the
-      # tunnel and the peer address for LAN-direct requests, and a LAN client
-      # cannot forge it because its own address is not in the allowlist.
+      # Client IP: use {client_ip}, never {remote_host}. Visitors from the internet
+      # come through NetBird's proxy, whose own address {remote_host} would give.
+      # {client_ip} is the visitor there (see `trusted_proxies` below) and the peer
+      # itself on the LAN, where nobody can forge it.
       proxy = r: transport: ''
         reverse_proxy ${r.upstream} {
           header_up Host ${r.caddy.upstreamHost}
@@ -180,13 +176,9 @@
           enable = true;
           email = "victorbuch@protonmail.com";
           environmentFile = config.sops.templates."caddy.env".path;
-          # Traefik on wash dials mal without SNI (tunnel target is an IP);
-          # serve the main wildcard vhost for SNI-less TLS handshakes.
+          # NetBird's proxy dials an address, so it names no host in the handshake.
           globalConfig = ''
             default_sni fallback.${domain}
-            servers {
-              trusted_proxies static ::1/128 127.0.0.1/32
-            }
             # For NetBird's proxy on wash alone, which gets a new mesh address on every
             # restart. Only here is a mesh address believed about who the visitor is; on
             # 443 any device could then pose as another. The firewall keeps the LAN out.

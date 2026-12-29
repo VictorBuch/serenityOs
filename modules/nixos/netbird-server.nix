@@ -1,8 +1,6 @@
 # NetBird's control plane: management, signal, relay, STUN and embedded login in
 # one process, plus the dashboard. Traefik ends TLS for this one hostname; the
-# reverse proxy for services is not part of this yet (docs/netbird-migration.md,
-# Phase 4). Needs Traefik with a `letsencrypt` resolver and a `websecure`/`web`
-# entry point, which the Pangolin module supplies today.
+# reverse proxy for services is netbird-proxy.nix. Needs traefik.nix.
 {
   flake.modules.nixos.netbird-server =
     {
@@ -143,9 +141,9 @@
         }
       ];
 
-      # A certificate for this name alone. With the wildcard, a browser would send
+      # A certificate for this name alone. With a wildcard, a browser would send
       # requests for sites served by netbird-proxy over this connection (see
-      # netbird-proxy.nix). Traefik would not request it: the wildcard covers the name.
+      # netbird-proxy.nix).
       security.acme.certs.${host} = {
         dnsProvider = "cloudflare";
         dnsResolver = "1.1.1.1:53";
@@ -170,7 +168,7 @@
             rule = "Host(`${host}`)${rule}";
             inherit service;
             entryPoints = [ "websecure" ];
-            tls = { }; # the certificate below; Traefik prefers it over the wildcard
+            tls = { }; # the certificate below
           };
         in
         {
@@ -184,16 +182,9 @@
               priority = 10000;
               middlewares = [ "netbird-local-only" ];
             };
-            netbird-redirect = {
-              rule = "Host(`${host}`)";
-              service = "netbird-dashboard";
-              entryPoints = [ "web" ];
-              middlewares = [ "netbird-https" ];
-            };
           };
           middlewares = {
             netbird-local-only.ipAllowList.sourceRange = [ "127.0.0.1/32" ];
-            netbird-https.redirectScheme.scheme = "https";
           };
           services = {
             netbird-grpc.loadBalancer.servers = [ { url = "h2c://127.0.0.1:${toString serverPort}"; } ];

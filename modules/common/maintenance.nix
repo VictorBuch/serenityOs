@@ -48,9 +48,8 @@ let
           }
 
           # Builds whatever is pushed to GitHub main, lock file included. Hosts
-          # never bump inputs on their own: on 2026-08-27 a per-host nixpkgs bump
-          # shipped gerbil 1.5.0 to one end of the pangolin tunnel while the other
-          # still ran the older newt, and the public edge went down.
+          # never bump inputs on their own: on 2026-08-27 that gave wash and mal
+          # different versions of the tunnel between them, and every site went down.
           (lib.mkIf config.autoupgrade.enable {
             system.autoUpgrade = {
               enable = true;
@@ -59,6 +58,9 @@ let
               flake = "github:VictorBuch/serenityOs";
               flags = [ "-L" ];
             };
+            # A job that never ends does not count as failed: one hung unnoticed from
+            # 2026-11-22 to 2026-12-28.
+            systemd.services.nixos-upgrade.serviceConfig.TimeoutStartSec = "6h";
           })
         ]
       );

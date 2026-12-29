@@ -56,6 +56,8 @@ let
       "parsers/s00-raw/syslog-logs.yaml" =
         hub "parsers/s00-raw/crowdsecurity/syslog-logs.yaml" "sha256-a02UIEVeedoyipvsB+6O5mP0m5GpluiZFBHbQacpTtA=";
       "parsers/s01-parse/netbird.yaml" = json.generate "p.yaml" (lib.head settings.parsers.s01Parse);
+      "parsers/s01-parse/traefik-logs.yaml" =
+        hub "parsers/s01-parse/crowdsecurity/traefik-logs.yaml" "sha256-xPUaoVq+XPsU0TO2tyUdFs/dqDkiFzQmYIsuvYSyedc=";
       "parsers/s02-enrich/dateparse-enrich.yaml" =
         hub "parsers/s02-enrich/crowdsecurity/dateparse-enrich.yaml" "sha256-P1Gmw4m78cOPSdiCS2v/2aJl0Pp4qYr3FiglYBmEeVE=";
       "parsers/s02-enrich/http-logs.yaml" =
@@ -64,7 +66,9 @@ let
         hub "scenarios/crowdsecurity/http-probing.yaml" "sha256-N64cmt7Yv0oZirpdOKTWUYMcK03+PopQ79E9Ly14IJ4=";
       "hub/.index.json" = json.generate "index.json" { };
       "simulation.yaml" = json.generate "simulation.yaml" { simulation = false; };
-      "acquis.yaml" = json.generate "acquis.yaml" (lib.head settings.acquisitions);
+      "acquis.yaml" = pkgs.writeText "acquis.yaml" (
+        lib.concatMapStringsSep "\n---\n" builtins.toJSON settings.acquisitions
+      );
       "profiles.yaml" = json.generate "profiles.yaml" {
         name = "ban";
         filters = [ "Alert.Remediation == true" ];
@@ -186,14 +190,12 @@ pkgs.testers.runNixOSTest {
       imports = [
         ./sops-stub.nix
         (import ../../../facts.nix).flake.modules.nixos.homelab-facts
+        (import ../../../../nixos/traefik.nix).flake.modules.nixos.traefik
         (import ../../../../nixos/netbird-proxy.nix { self = null; }).flake.modules.nixos.netbird-proxy
         (import ../../../../nixos/netbird-server.nix).flake.modules.nixos.netbird-server
       ];
       homelab.domain = domain;
-      homelab.netbirdProxy = {
-        inherit hosts;
-        moved = hosts;
-      };
+      homelab.netbirdProxy = { inherit hosts; };
       security.acme.certs = lib.mkForce { };
       systemd.tmpfiles.rules = [
         "d /var/lib/acme/netbird-proxy 0755"
@@ -231,31 +233,6 @@ pkgs.testers.runNixOSTest {
       ''}";
       systemd.services.netbird-server.environment.NB_SETUP_PAT_ENABLED = "true"; # the test's own token
       services.openssh.enable = true; # writes down the backup's key and command
-      services.traefik = {
-        enable = true;
-        staticConfigOptions.entryPoints = {
-          web.address = ":80";
-          websecure.address = ":443";
-        };
-        dynamicConfigOptions = {
-          tls.certificates = [
-            {
-              certFile = "${certs}/w.crt"; # Pangolin's
-              keyFile = "${certs}/w.key";
-            }
-          ];
-          http = {
-            # Pangolin keeps a route for every site that has moved, and must lose.
-            routers.pangolin = {
-              entryPoints = [ "websecure" ];
-              rule = lib.concatMapStringsSep " || " (h: "Host(`${h}`)") hosts;
-              service = "netbird-api";
-              priority = 100;
-              tls = { };
-            };
-          };
-        };
-      };
     };
 
     mal = {

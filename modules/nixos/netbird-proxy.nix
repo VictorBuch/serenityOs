@@ -3,8 +3,7 @@
 # logins that mal's netbird-sync writes. Banned addresses never get here: the CrowdSec
 # firewall bouncer drops them in the kernel.
 #
-# It serves every `public` and `sso` record from the start, but sees no traffic until a
-# hostname is listed in `homelab.netbirdProxy.moved`.
+# It serves every `public` and `sso` record. Needs traefik.nix.
 { self, ... }:
 {
   flake.modules.nixos.netbird-proxy =
@@ -18,7 +17,6 @@
       cfg = config.homelab.netbirdProxy;
       host = "netbird.${config.homelab.domain}";
       address = "127.0.0.1:8445"; # Pangolin's Gerbil has 8443
-      websecure = "127.0.0.1:8447"; # Traefik's own sites, once something has moved
       cert = "netbird-proxy";
     in
     {
@@ -35,23 +33,11 @@
           defaultText = "every public and sso record of mal";
           description = "Hostnames the proxy can serve; each is named in its certificate";
         };
-        moved = lib.mkOption {
-          type = lib.types.listOf lib.types.str;
-          default = [ ];
-          example = [ "tools.victorbuch.com" ];
-          description = "Hostnames whose visitors go to NetBird instead of Pangolin. Remove one to undo.";
-        };
       };
 
       config = {
-        assertions = [
-          {
-            assertion = lib.subtractLists cfg.hosts cfg.moved == [ ];
-            message = "homelab.netbirdProxy.moved: not a public or sso record of mal: ${lib.concatStringsSep ", " (lib.subtractLists cfg.hosts cfg.moved)}";
-          }
-        ];
-
         sops.secrets."netbird/proxy_token" = { };
+        sops.secrets."cloudflare/api_token" = { };
         sops.templates."netbird-proxy.env" = {
           content = "NB_PROXY_TOKEN=${config.sops.placeholder."netbird/proxy_token"}";
           restartUnits = [ "netbird-proxy.service" ];
@@ -97,7 +83,7 @@
             NB_PROXY_ALLOW_INSECURE = "true"; # that address is this machine
             NB_PROXY_ADDRESS = address;
             NB_PROXY_HEALTH_ADDRESS = "127.0.0.1:8084";
-            NB_PROXY_WG_PORT = "51821"; # 51820 is Pangolin's
+            NB_PROXY_WG_PORT = "51821";
             # Reread when renewed.
             NB_PROXY_CERTIFICATE_DIRECTORY = "/var/lib/acme/${cert}";
             NB_PROXY_CERTIFICATE_FILE = "fullchain.pem";
@@ -141,7 +127,7 @@
 
         networking.firewall.allowedUDPPorts = [ 51821 ]; # a direct path to mal
 
-        # Scans of moved sites, seen here instead of in Traefik's log.
+        # Traefik does not see who asks these sites for what, so CrowdSec looks here.
         services.crowdsec.settings = {
           acquisitions = [
             {
@@ -198,48 +184,19 @@
           ];
         };
 
-        # Port 443 gets an entry point of its own that only sorts by name and opens
-        # nothing: moved sites go to NetBird, the rest to `websecure`, now behind it.
-        # Side by side on one entry point does not work: Traefik prefers any HTTP route
-        # for a hostname over a passthrough one, whatever the priority, and Pangolin
-        # keeps its routes. Both hops carry the visitor's address in the PROXY protocol.
-        services.traefik = lib.mkIf (cfg.moved != [ ]) {
-          staticConfigOptions.entryPoints = {
-            edge.address = ":443";
-            websecure = {
-              address = lib.mkForce websecure;
-              proxyProtocol.trustedIPs = [ "127.0.0.1/32" ];
-            };
+        # Passed on unopened, by the name in the handshake.
+        services.traefik.dynamicConfigOptions.tcp = {
+          routers.netbird-proxy = {
+            entryPoints = [ "websecure" ];
+            rule = lib.concatMapStringsSep " || " (h: "HostSNI(`${h}`)") cfg.hosts;
+            service = "netbird-proxy";
+            tls.passthrough = true;
           };
-          dynamicConfigOptions.tcp = {
-            routers = {
-              netbird-proxy = {
-                entryPoints = [ "edge" ];
-                rule = lib.concatMapStringsSep " || " (h: "HostSNI(`${h}`)") cfg.moved;
-                service = "netbird-proxy";
-                tls.passthrough = true;
-              };
-              websecure = {
-                entryPoints = [ "edge" ];
-                rule = "HostSNI(`*`)";
-                service = "websecure";
-                tls.passthrough = true;
-              };
-            };
-            services =
-              lib.mapAttrs
-                (_: address: {
-                  loadBalancer = {
-                    servers = [ { inherit address; } ];
-                    serversTransport = "visitor-address";
-                  };
-                })
-                {
-                  netbird-proxy = address;
-                  inherit websecure;
-                };
-            serversTransports.visitor-address.proxyProtocol.version = 2;
+          services.netbird-proxy.loadBalancer = {
+            servers = [ { inherit address; } ];
+            serversTransport = "netbird-proxy";
           };
+          serversTransports.netbird-proxy.proxyProtocol.version = 2;
         };
       };
     };

@@ -14,7 +14,7 @@ This is a personal NixOS/nix-darwin configuration repository using Nix flakes. T
 
 - **jayne**: Primary desktop system (niri; switch by swapping it for `mango`, `hyprland`, `gnome` or `kde` in `features`)
 - **mal**: Homelab server with services and static IP (192.168.0.243)
-- **wash**: Public Netcup VPS running Pangolin (edge for \*.victorbuch.com)
+- **wash**: Public Netcup VPS running NetBird's server and proxy (edge for \*.victorbuch.com)
 
 **macOS Hosts:**
 
@@ -169,7 +169,7 @@ The mal host runs as a homelab server with the following characteristics:
 
 - Static IP: 192.168.0.243
 - Reverse proxy: Caddy (configured in `modules/homelab/services/caddy.nix`)
-- Cloudflare tunnels for external access
+- External access: NetBird's proxy on wash (`modules/nixos/netbird-proxy.nix`)
 - Authentication: Tinyauth and pocket-id
 
 **Storage Architecture:**

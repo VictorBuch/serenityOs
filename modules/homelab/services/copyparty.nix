@@ -113,8 +113,8 @@
 
       config = {
         # Public on purpose: copyparty authenticates users itself, and its /share
-        # links must be reachable by people who have no SSO account. A Pangolin
-        # auth screen would stop the recipient before copyparty sees the request.
+        # links must be reachable by people who have no SSO account. NetBird's
+        # login would stop the recipient before copyparty sees the request.
         homelab.records.copyparty = {
           subdomain = "files";
           port = 3923;

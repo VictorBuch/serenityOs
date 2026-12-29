@@ -241,8 +241,6 @@ Add to `secrets/secrets.yaml` (or create per-host files):
 
 - `ssh/jayne_authorized_key` - jayne's FIDO2 public key
 - `ssh/inara_authorized_key` - inara's FIDO2 public key
-- `tailscale/jayne_auth_key` - Tailscale auth key for jayne
-- `tailscale/inara_auth_key` - Tailscale auth key for inara
 - `u2f/mappings` - Combined U2F key registration data (both keys)
 
 ### 3c. Configure sops on jayne host
@@ -256,10 +254,6 @@ sops = {
   # OR for YubiKey-only:
   # age.sshKeyPaths = [];  # Don't use SSH keys
   # Uses age-plugin-yubikey automatically if installed
-
-  secrets = {
-    "tailscale/jayne_auth_key" = { mode = "0400"; };
-  };
 };
 ```
 
@@ -279,10 +273,6 @@ sops = {
   defaultSopsFile = "${inputs.self}/secrets/secrets.yaml";
   defaultSopsFormat = "yaml";
   age.keyFile = "/Users/victorbuch/.config/sops/age/keys.txt";
-
-  secrets = {
-    "tailscale/inara_auth_key" = { mode = "0400"; };
-  };
 };
 ```
 
@@ -386,10 +376,10 @@ You already have Touch ID for sudo on inara. The YubiKey can be an additional op
 | `modules/nixos/system/security.nix` | **New** - PAM U2F (both keys), sudo with YubiKey, screen lock        |
 | `modules/nixos/system/default.nix`  | Import `security.nix`                                                |
 | `hosts/mal/configuration.nix`       | SSH hardening, both FIDO2 authorized keys                            |
-| `hosts/jayne/configuration.nix`     | sops config, Tailscale                                               |
+| `hosts/jayne/configuration.nix`     | sops config                                                          |
 | `hosts/inara/configuration.nix`     | sops config                                                          |
 | `.sops.yaml`                        | Add both YubiKey age recipients (`&yubikey-jayne`, `&yubikey-inara`) |
-| `secrets/secrets.yaml`              | Add both SSH keys, Tailscale keys, combined U2F mappings             |
+| `secrets/secrets.yaml`              | Add both SSH keys, combined U2F mappings                             |
 | `flake.nix`                         | Add `sops-nix.darwinModules.sops` to Darwin hosts                    |
 | `home/cli/git.nix`                  | SSH commit signing + `allowed_signers` with both keys                |
 
@@ -417,7 +407,7 @@ You already have Touch ID for sudo on inara. The YubiKey can be an additional op
 | Risk                                      | Mitigation                                                                                            |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | Locked out of sudo if YubiKey lost/broken | `control = "sufficient"` falls back to password                                                       |
-| Locked out of SSH to mal                  | Keep Tailscale SSH as backup path; both YubiKeys are authorized; keep password auth during transition |
+| Locked out of SSH to mal                  | Keep NetBird SSH as backup path;  both YubiKeys are authorized; keep password auth during transition |
 | Can't rebuild without YubiKey for sops    | `&primary` file-based age key is always a co-recipient on every host                                  |
 | One YubiKey lost or damaged               | The other YubiKey + `&primary` key still work; re-enroll a replacement key                            |
 | macOS OpenSSH doesn't support FIDO2       | Install Homebrew OpenSSH                                                                              |
@@ -433,6 +423,6 @@ You already have Touch ID for sudo on inara. The YubiKey can be an additional op
 - **Sudo mode**: `sufficient` with password fallback (touch YubiKey OR type password)
 - **sops decryption**: Three recipients per secret -- `&primary` (file-based) + both YubiKeys
 - **mal sops**: Continues using file-based `&primary` key only (no YubiKey plugged in)
-- **SSH daemon**: Only on mal (hardened, both FIDO2 keys authorized); desktops use Tailscale SSH
+- **SSH daemon**: Only on mal (hardened, both FIDO2 keys authorized); desktops have none
 - **Git signing**: Per-machine key with shared `allowed_signers` containing both public keys
-- **Secrets needed**: Both SSH authorized keys + Tailscale auth keys + combined U2F mappings
+- **Secrets needed**: Both SSH authorized keys + combined U2F mappings

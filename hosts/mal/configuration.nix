@@ -126,11 +126,6 @@ in
         owner = "root";
         group = "root";
       };
-      "tailscale/auth_key" = {
-        mode = "0400";
-        owner = "root";
-        group = "root";
-      };
       "paperless/db_password" = {
         mode = "0400";
       };
@@ -229,18 +224,8 @@ in
   ];
 
   homelab = {
-    # Registers the public and sso sites with NetBird's proxy. Which of them it serves
-    # is decided on wash (homelab.netbirdProxy.moved).
+    # Registers the public and sso sites with NetBird's proxy.
     netbird.publish = true;
-
-    tailscale = {
-      advertiseExitNode = true;
-      useRoutingFeatures = "both"; # Act as both client and server
-      enableSsh = true; # Allow SSH via Tailscale
-      extraUpFlags = [
-        "--advertise-routes=192.168.0.0/24" # Share your local network
-      ];
-    };
 
     qbittorrent-vpn = {
       qui.enable = true;

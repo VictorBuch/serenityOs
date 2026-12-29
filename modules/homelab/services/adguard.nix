@@ -96,29 +96,18 @@
               filtering_enabled = true;
               parental_enabled = false;
               safebrowsing_enabled = true;
-              # LAN fast-path: hit Caddy on mal directly instead of hairpinning
-              # through the Pangolin VPS. Exact rewrites beat the wildcard, so the
-              # Pangolin dashboard (no vhost on mal) still resolves to wash.
+              # LAN fast-path: hit Caddy on mal directly instead of going out to wash and
+              # back. Exact rewrites beat the wildcard.
               #
               # `enabled` is mandatory: AdGuard's rewrite record carries the field,
               # and an absent key unmarshals to false, so the rewrite gets stored
               # disabled and silently ignored. mutableSettings = true merges this
               # list into the state file on every start, so leaving it out also
               # re-disables anything toggled on in the AdGuard UI.
-              #
-              # Keep BOTH entries enabled together: caddy.nix's wildcard vhost ends
-              # in `handle { abort }` and there is no `pangolin` entry in
-              # the Service Records, so the wildcard on its own would point the
-              # Pangolin dashboard at mal and get the connection dropped.
               rewrites = [
                 {
                   domain = "*.${hl.domain}";
                   answer = hl.nixosIp;
-                  enabled = true;
-                }
-                {
-                  domain = "pangolin.${hl.domain}";
-                  answer = hl.washIp;
                   enabled = true;
                 }
                 {

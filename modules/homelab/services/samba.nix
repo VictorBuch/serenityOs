@@ -117,8 +117,8 @@
       # drive you can open in Dolphin, drag files into, and have applications read
       # from in place. That is what SMB is here for.
       #
-      # This is a LAN/Tailscale-only service on purpose. SMB never goes through
-      # Caddy or the Pangolin tunnel -- `hosts allow` below is the backstop that
+      # This is a LAN/NetBird-only service on purpose. SMB never goes through
+      # Caddy or NetBird's public proxy -- `hosts allow` below is the backstop that
       # keeps it that way even if the firewall is ever opened wider.
       ###########################################################################
       options.homelab.samba = {
@@ -158,7 +158,6 @@
           type = lib.types.listOf lib.types.str;
           default = [
             "192.168.0.0/24" # LAN
-            "100.64.0.0/10" # Tailscale CGNAT range
             config.homelab.netbird.range
             "127.0.0.1"
           ];
@@ -173,7 +172,7 @@
           default = true;
           description = ''
             Open the SMB ports. Safe here because mal has no direct WAN ingress
-            (external traffic arrives through the Pangolin tunnel, not the LAN
+            (external traffic arrives through NetBird's proxy, not the LAN
             interface) and `hostsAllow` restricts callers regardless.
           '';
         };

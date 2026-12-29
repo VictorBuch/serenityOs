@@ -1,7 +1,7 @@
 # Service Records and Port Reservations (see CONTEXT.md).
 #
 # A Service Record is one endpoint a homelab service exposes. The service's own
-# module declares it inside its enable gate; Caddy, newt/Pangolin, the glance
+# module declares it inside its enable gate; Caddy, NetBird's proxy, the glance
 # dashboard and the firewall all derive from it, so no port or subdomain is
 # written twice.
 #
@@ -80,8 +80,8 @@
               default = "sso";
               description = ''
                 public:  on the internet, no auth screen (the app authenticates itself)
-                sso:     on the internet behind Pangolin's SSO auth screen
-                private: Pangolin private resource; only with a connected client or on the LAN
+                sso:     on the internet behind NetBird's login
+                private: only over NetBird or on the LAN
                 admins:  only over NetBird, by admins; at home too
                 lan:     no edge route at all; reached at http://<nixosIp>:<port>, firewall opened
                 LAN-direct traffic through Caddy is never gated.
@@ -100,7 +100,7 @@
             geoAllow = mkOption {
               type = types.listOf types.str;
               default = hl.geoAllow;
-              description = "Countries NetBird's proxy lets in when geoBlock is on. Pangolin only knows homelab.geoAllow.";
+              description = "Countries NetBird's proxy lets in when geoBlock is on";
             };
             tile = mkOption {
               default = null;
@@ -143,7 +143,7 @@
             upstream = mkOption {
               type = types.str;
               readOnly = true;
-              description = "Where Caddy, Pangolin and health checks dial the backend";
+              description = "Where Caddy and health checks dial the backend";
             };
           };
 
@@ -187,7 +187,7 @@
             "DK"
             "CZ"
           ];
-          description = "ISO country codes allowed through Pangolin to geo-blocked records";
+          description = "ISO country codes let in to geo-blocked records";
         };
         ports = mkOption {
           type = types.attrsOf (types.listOf types.port);

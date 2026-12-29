@@ -38,6 +38,68 @@ let
     chmod a+r *
   '';
 
+  # CrowdSec with the proxy module's own settings and the few public rules they need;
+  # the real service fetches its rules from the internet.
+  crowdsec =
+    settings:
+    let
+      json = pkgs.formats.json { };
+      hub =
+        path: hash:
+        pkgs.fetchurl {
+          url = "https://raw.githubusercontent.com/crowdsecurity/hub/a9869b70d510fbf3b1421f05c8033cd98ee3efb2/${path}";
+          inherit hash;
+        };
+      dir = "/var/lib/crowdsec-test";
+    in
+    pkgs.linkFarm "crowdsec-test" {
+      "parsers/s00-raw/syslog-logs.yaml" =
+        hub "parsers/s00-raw/crowdsecurity/syslog-logs.yaml" "sha256-a02UIEVeedoyipvsB+6O5mP0m5GpluiZFBHbQacpTtA=";
+      "parsers/s01-parse/netbird.yaml" = json.generate "p.yaml" (lib.head settings.parsers.s01Parse);
+      "parsers/s02-enrich/dateparse-enrich.yaml" =
+        hub "parsers/s02-enrich/crowdsecurity/dateparse-enrich.yaml" "sha256-P1Gmw4m78cOPSdiCS2v/2aJl0Pp4qYr3FiglYBmEeVE=";
+      "parsers/s02-enrich/http-logs.yaml" =
+        hub "parsers/s02-enrich/crowdsecurity/http-logs.yaml" "sha256-x874L0LYaC3A4uAs2XOglrtlAaHbyF52Vfajiz2Wphw=";
+      "scenarios/http-probing.yaml" =
+        hub "scenarios/crowdsecurity/http-probing.yaml" "sha256-N64cmt7Yv0oZirpdOKTWUYMcK03+PopQ79E9Ly14IJ4=";
+      "hub/.index.json" = json.generate "index.json" { };
+      "simulation.yaml" = json.generate "simulation.yaml" { simulation = false; };
+      "acquis.yaml" = json.generate "acquis.yaml" (lib.head settings.acquisitions);
+      "profiles.yaml" = json.generate "profiles.yaml" {
+        name = "ban";
+        filters = [ "Alert.Remediation == true" ];
+        decisions = [
+          {
+            type = "ban";
+            duration = "4h";
+          }
+        ];
+      };
+      "config.yaml" = json.generate "config.yaml" {
+        common.log_media = "stdout";
+        config_paths = {
+          config_dir = dir;
+          data_dir = "${dir}/data";
+          hub_dir = "${dir}/hub";
+          index_path = "${dir}/hub/.index.json";
+          simulation_path = "${dir}/simulation.yaml";
+          pattern_dir = "${pkgs.crowdsec.out}/share/crowdsec/config/patterns";
+        };
+        crowdsec_service.acquisition_path = "${dir}/acquis.yaml";
+        db_config = {
+          type = "sqlite";
+          db_path = "${dir}/data/crowdsec.db";
+        };
+        api.client.credentials_path = "${dir}/credentials.yaml";
+        api.server = {
+          enable = true;
+          listen_uri = "127.0.0.1:8099";
+          profiles_path = "${dir}/profiles.yaml";
+        };
+        prometheus.enabled = false;
+      };
+    };
+
   hosts = [
     "one.${domain}"
     "login.${domain}"
@@ -120,7 +182,7 @@ pkgs.testers.runNixOSTest {
       services.caddy = site "website";
     };
 
-    wash = {
+    wash = { config, ... }: {
       imports = [
         ./sops-stub.nix
         (import ../../../facts.nix).flake.modules.nixos.homelab-facts
@@ -140,7 +202,24 @@ pkgs.testers.runNixOSTest {
       # Waits for its token, which the test makes.
       systemd.services.netbird-proxy.wantedBy = lib.mkForce [ ];
       networking.interfaces.eth1.ipv4.routes = map (v: one v // { via = ip.inet; }) visitors;
-      environment.systemPackages = [ pkgs.netbird-combined ];
+      environment.systemPackages = [
+        pkgs.crowdsec
+        pkgs.netbird-combined
+      ];
+      environment.etc.crowdsec-test.source = crowdsec config.services.crowdsec.settings;
+      # Started by the test.
+      systemd.services.crowdsec-test = {
+        path = [ config.systemd.package ];
+        script = ''
+          cp -rL --no-preserve=mode /etc/crowdsec-test/. .
+          mkdir -p data
+          touch credentials.yaml
+          ${pkgs.crowdsec}/bin/cscli -c config.yaml machines add test --auto --force -u http://127.0.0.1:8099 -f credentials.yaml
+          exec ${pkgs.crowdsec}/bin/crowdsec -c config.yaml
+        '';
+        serviceConfig.StateDirectory = "crowdsec-test";
+        serviceConfig.WorkingDirectory = "/var/lib/crowdsec-test";
+      };
       systemd.services.netbird-server = {
         wantedBy = [ "multi-user.target" ];
         after = [ "network-online.target" ];
@@ -319,6 +398,8 @@ pkgs.testers.runNixOSTest {
         # The services behind it, saying what they were told about the visitor.
         // lib.genAttrs [ "http://:7001" "http://:7002" "http://:7003" "http://:7004" ] (_: {
           extraConfig = ''
+            @missing path /missing*
+            respond @missing 404
             respond "service {host} visitor={header.X-Real-IP} "
           '';
         });

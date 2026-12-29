@@ -114,6 +114,11 @@
             NB_PROXY_MAX_DIAL_TIMEOUT = "5s";
             # WannaShare may take 40 s to read a receipt.
             NB_PROXY_RESPONSE_HEADER_TIMEOUT = "60s";
+            # One line per request, for CrowdSec below; there is no smaller level that
+            # has them. As text, a line break in a URL would start a line of the
+            # visitor's own making, and so get any address banned.
+            NB_PROXY_LOG_LEVEL = "debug";
+            NB_LOG_FORMAT = "json";
           };
           serviceConfig = {
             ExecStart = "${pkgs.netbird-proxy}/bin/netbird-proxy";
@@ -134,6 +139,63 @@
         };
 
         networking.firewall.allowedUDPPorts = [ 51821 ]; # a direct path to mal
+
+        # Scans of moved sites, seen here instead of in Traefik's log.
+        services.crowdsec.settings = {
+          acquisitions = [
+            {
+              source = "journalctl";
+              journalctl_filter = [
+                "--all" # else a line with an odd character in its URL is left out
+                "_SYSTEMD_UNIT=netbird-proxy.service"
+              ];
+              labels.type = "syslog"; # journalctl puts date, host and program first
+            }
+          ];
+          # Same fields as CrowdSec's own parsers for web servers, so its rules apply.
+          parsers.s01Parse = [
+            {
+              name = "serenity/netbird-proxy-logs";
+              description = "Requests to NetBird's reverse proxy";
+              filter = "evt.Parsed.program == 'netbird-proxy' && UnmarshalJSON(evt.Parsed.message, evt.Unmarshaled, 'netbird') in ['', nil] && evt.Unmarshaled.netbird.msg startsWith 'response: request_id='";
+              onsuccess = "next_stage";
+              # The path is the visitor's text and may imitate the fields after it. It
+              # takes all it can and the end is fixed, so only the real ones are left.
+              pattern_syntax.NB_PATH = "(?s:.*)";
+              grok = {
+                expression = "evt.Unmarshaled.netbird.msg";
+                pattern = "^response: request_id=%{NOTSPACE} method=%{NOTSPACE:verb} host=%{NOTSPACE:target_fqdn} path=%{NB_PATH:request} status=%{INT:status} duration=%{INT}ms source=%{IP:remote_addr} origin=%{WORD} service=%{DATA} account=%{NOTSPACE}?$";
+              };
+              statics = [
+                {
+                  meta = "service";
+                  value = "http";
+                }
+                {
+                  meta = "log_type";
+                  value = "http_access-log";
+                }
+                {
+                  target = "evt.StrTime";
+                  expression = "evt.Unmarshaled.netbird.time";
+                }
+              ]
+              ++
+                lib.mapAttrsToList
+                  (meta: field: {
+                    inherit meta;
+                    expression = "evt.Parsed.${field}";
+                  })
+                  {
+                    source_ip = "remote_addr";
+                    http_status = "status";
+                    http_path = "request";
+                    http_verb = "verb";
+                    target_fqdn = "target_fqdn";
+                  };
+            }
+          ];
+        };
 
         # Matched by name before any of Pangolin's routes, and passed on unopened.
         services.traefik.dynamicConfigOptions.tcp = lib.mkIf (cfg.moved != [ ]) {

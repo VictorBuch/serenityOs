@@ -175,6 +175,13 @@ Vaultwarden runs on mal.
   may not touch the proxy's services. From then on its token can also change people and
   settings.
 
+- **The proxy's log must stay JSON at level debug** *(tested)*. CrowdSec reads its
+  `response:` lines. As text, a line break in a URL lets a visitor write log lines and get
+  any address banned. An update may reword the line; the container test then fails. The
+  log has no query strings, so attacks in the part after `?` go unnoticed.
+- **CrowdSec does not read Traefik's log** *(tested on a sample line)*. Its label on wash
+  is `traefik`, but `journalctl` puts a date first, which only the label `syslog` expects.
+
 ## Rules during the overlap
 
 - Pause `autoupgrade` on wash. mal still rebuilds from GitHub `main` on Sundays,
@@ -328,8 +335,9 @@ sync of `public` and `sso` records. `homelab.netbird.publish` on mal and
    4. In the dashboard, add both domains to the reverse proxy and validate them, and give
       the sync's service user the role `admin`.
 2. Set `homelab.netbird.publish = true` and switch mal. Visitors still go to Pangolin.
-3. Feed Caddy's logs on mal to CrowdSec on wash, so scans are still detected. Bans need
-   nothing new: the firewall bouncer drops banned addresses before Traefik. Not written yet.
+3. Check that CrowdSec reads the proxy, once a site has moved: `sudo cscli metrics` on
+   wash lists `netbird-proxy.service` with parsed lines. Nothing is sent from mal: the
+   proxy logs every request itself, and bans are enforced before Traefik.
 4. Move one unimportant service, by adding it to `moved`, and watch it for a day.
 5. Move smoothless.org.
 6. Move the rest of victorbuch.com, the `sso` sites together. Move `id.victorbuch.com`

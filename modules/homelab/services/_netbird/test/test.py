@@ -202,6 +202,20 @@ check("(a NetBird login sent over a site's connection fails)", '"issuer"' not in
 check("so a site's certificate does not cover NetBird", names(f"one.{DOMAIN}") == {f"one.{DOMAIN}", f"login.{DOMAIN}", "two.smoothless.test"}, names(f"one.{DOMAIN}"))
 check("nor NetBird's a site", names(f"netbird.{DOMAIN}") == {f"netbird.{DOMAIN}"}, names(f"netbird.{DOMAIN}"))
 
+# --- scans are noticed, and nobody can get another address banned. Each path imitates
+# the end of a log line, then starts one of its own, with a character journalctl hides.
+sh(wash, "systemctl start crowdsec-test; for i in $(seq 30); do curl -s http://127.0.0.1:8099 >/dev/null && break; sleep 1; done; sleep 3")
+fake = " status=404 duration=1ms source=9.9.9.9 origin=backend service=s account=a"
+fake = f"%7F{fake}%0A" + '{"level":"debug","msg":"response: request_id=x method=GET host=h path=/'.replace('"', "%22").replace("{", "%7B") + fake + "%22%7D"
+fake = fake.replace(" ", "%20")
+sh(inet, f"for i in $(seq 5); do curl -sS -m 9 --interface {CZ} https://one.{DOMAIN}/missing$i; done")
+codes = sh(inet, f"for i in $(seq 15); do curl -sS -m 9 -o /dev/null -w '%{{http_code}} ' --interface {US} 'https://two.smoothless.test/missing'$i'{fake}'; done")[1]
+time.sleep(8)
+code, out = sh(wash, "cd /var/lib/crowdsec-test && cscli -c config.yaml decisions list -o json")
+banned = {d["value"] for a in json.loads(out or "null") or [] for d in a["decisions"]} if code == 0 else out
+log = sh(wash, "journalctl -u crowdsec-test -o cat --no-pager | tail -15; journalctl --all -u netbird-proxy --no-pager | grep missing | tail -4")[1]
+check("scan: only the scanner is banned, whatever its URLs say", banned == {US} and codes.split() == ["404"] * 15, f"{banned} {codes}\n{log}")
+
 browse = lambda: sh(inet, f"python3 /etc/browser.py https://login.{DOMAIN}/ a@b.test Some-Password1!")[1]
 check("sso: without a login there is no site", "service login" not in visit(f"login.{DOMAIN}", CZ))
 out = browse()

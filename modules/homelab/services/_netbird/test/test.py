@@ -143,7 +143,11 @@ def access(when):
         check(f"{m.name}: exit node, {when}", tcp(m, WEBSITE, 80))
         for host in (f"home.{DOMAIN}", "two.smoothless.test"):
             check(f"{m.name}: {host}, {when}", "service" in sh(m, f"curl -sSk -m 15 https://{host}")[1])
-    places = [("nas", NAS, 80), ("container", CONTAINER, 80), ("ssh mesh", MESH, 22), ("ssh lan", MALLAN, 22), ("caddy http", MESH, 80), ("caddy proxy port", MESH, 8444), ("caddy proxy port lan", MALLAN, 8444)]
+    secret = lambda m, ip: "service secret" in sh(m, f"curl -sSk -m 8 --resolve secret.{DOMAIN}:443:{ip} https://secret.{DOMAIN}")[1]
+    check(f"admins site: open to admins by its name, {when}", "service secret" in sh(owner, f"curl -sSk -m 15 https://secret.{DOMAIN}")[1])
+    bad = [f"{m.name} {ip}" for m, ip in [(family, "10.78.0.1"), (family, MESH), (family, MALLAN), (nas, MALLAN), (nas, "10.78.0.1"), (owner, MALLAN)] if secret(m, ip)]
+    check(f"admins site: closed any other way, {when}", not bad, bad)
+    places = [("nas", NAS, 80), ("container", CONTAINER, 80), ("ssh mesh", MESH, 22), ("ssh lan", MALLAN, 22), ("caddy http", MESH, 80), ("caddy proxy port", MESH, 8444), ("caddy proxy port lan", MALLAN, 8444), ("caddy admins port", MESH, 8446), ("caddy admins port lan", MALLAN, 8446)]
     bad = [n for n, h, p in places if tcp(family, h, p)]
     check(f"family reaches nothing else, {when}", not bad, bad)
     check(f"admins reach the LAN and SSH, {when}", tcp(owner, NAS, 80) and tcp(owner, MESH, 22))
@@ -272,7 +276,7 @@ fewer = '.routes = {} | del(.networks.home.resources.lan) | .policies |= with_en
 sites = ".services += (reduce range(40) as $i ({}; .[\"s\\($i)\"] = {domain: \"s\\($i).victorbuch.test\", port: 8444, login: [], countries: []}))"
 sync(state=edited(sites))
 before, count = ours(), events()
-refused("deleting the rules, however many sites there are", "of our 21 other objects", state=edited(f"{sites} | {fewer}"))
+refused("deleting the rules, however many sites there are", "of our 22 other objects", state=edited(f"{sites} | {fewer}"))
 sync("--allow-deletes")
 before, count = ours(), events()
 refused("many deletions at once", "--allow-deletes", state=edited(fewer))

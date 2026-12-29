@@ -74,6 +74,7 @@
                 "public"
                 "sso"
                 "private"
+                "admins"
                 "lan"
               ];
               default = "sso";
@@ -81,6 +82,7 @@
                 public:  on the internet, no auth screen (the app authenticates itself)
                 sso:     on the internet behind Pangolin's SSO auth screen
                 private: Pangolin private resource; only with a connected client or on the LAN
+                admins:  only over NetBird, by admins; at home too
                 lan:     no edge route at all; reached at http://<nixosIp>:<port>, firewall opened
                 LAN-direct traffic through Caddy is never gated.
               '';

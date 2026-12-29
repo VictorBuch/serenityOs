@@ -16,7 +16,7 @@
         homelab.records.adguard = {
           subdomain = "ad";
           port = 3000;
-          exposure = "private";
+          exposure = "admins";
           openFirewall = true;
           tile = {
             title = "AdGuard Home";
@@ -138,7 +138,13 @@
                   answer = "victorbuch.github.io";
                   enabled = true;
                 }
-              ];
+              ]
+              # Only admins have a route to that address (netbird.nix).
+              ++ lib.mapAttrsToList (_: r: {
+                domain = "${r.subdomain}.${r.domain}";
+                answer = hl.netbird.adminsIp;
+                enabled = true;
+              }) (lib.filterAttrs (_: r: r.exposure == "admins") hl.records);
             };
             filters = [
               {

@@ -25,6 +25,7 @@ Your devices ══ mesh ══▶ mal: AdGuard (names), Caddy :443, SSH, LAN, e
 | `public`  | proxy → Caddy                     | Caddy                    | Caddy       |
 | `sso`     | proxy, NetBird login, → Caddy     | Caddy                    | Caddy       |
 | `private` | no route                          | Caddy                    | Caddy       |
+| `admins`  | no route                          | Caddy, `admins` only     | mesh only   |
 | `lan`     | no route                          | `admins` only, by port   | `IP:port`   |
 
 ## Module shape
@@ -182,6 +183,11 @@ Vaultwarden runs on mal.
   log has no query strings, so attacks in the part after `?` go unnoticed.
 - **CrowdSec does not read Traefik's log** *(tested on a sample line)*. Its label on wash
   is `traefik`, but `journalctl` puts a date first, which only the label `syslog` expects.
+
+- **NetBird's rules for mal itself know ports, not addresses** *(tested)*. Family may use
+  443 on mal, so an address of its own did not keep them out of `admins` sites. Those are
+  on port 8446; the firewall leads 443 on `10.78.0.1` there. Ports opened on the LAN with
+  `openFirewall` still work at home, also when NetBird is down.
 
 ## Rules during the overlap
 

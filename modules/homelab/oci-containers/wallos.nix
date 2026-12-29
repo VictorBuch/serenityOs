@@ -19,6 +19,7 @@
         homelab.records.wallos = {
           subdomain = "subscriptions";
           port = 8282;
+          exposure = "admins";
           openFirewall = true;
           tile = {
             title = "Wallos";

@@ -24,7 +24,7 @@
         homelab.records.reactive-resume = {
           subdomain = "cv";
           port = 3200;
-          exposure = "public";
+          exposure = "private";
           tile = {
             title = "Reactive Resume";
             icon = "sh:reactive-resume";

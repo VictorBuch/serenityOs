@@ -73,7 +73,7 @@
         homelab.records.invoice-ninja = {
           subdomain = "invoice";
           port = 8380;
-          exposure = "public";
+          exposure = "private";
           openFirewall = true;
           tile = {
             title = "Invoice Ninja";

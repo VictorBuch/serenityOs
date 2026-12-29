@@ -19,7 +19,7 @@
         homelab.records.fileflows = {
           port = 19200;
           # OIDC handled by FileFlows itself
-          exposure = "private";
+          exposure = "admins";
           tile = {
             title = "FileFlows";
             icon = "sh:fileflows";

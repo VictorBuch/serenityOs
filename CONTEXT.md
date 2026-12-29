@@ -100,8 +100,8 @@ _Avoid_: edge service, route, vhost
 **Exposure**:
 Who can reach a Service Record from outside the house. `public` is open to the
 internet, `sso` is on the internet behind the edge's login, `private` needs a
-device on the mesh, and `lan` has no hostname at all. On the LAN, none of them
-adds a login.
+device on the mesh, `admins` needs an admin's device on the mesh, even at home,
+and `lan` has no hostname at all. On the LAN, none of the others adds a login.
 _Option_: `homelab.records.<name>.exposure`
 _Avoid_: visibility, access level
 

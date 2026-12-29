@@ -52,6 +52,19 @@
           default = "192.168.0.0/24";
           description = "Home network, reachable by admins and blocked for family";
         };
+        adminsIp = mkOption {
+          type = types.str;
+          default = "10.78.0.1";
+          description = ''
+            Extra address of mal for records with exposure = admins. Its port 443 leads to
+            `adminsPort`, which family may not use.
+          '';
+        };
+        adminsPort = mkOption {
+          type = types.port;
+          default = 8446;
+          description = "Where Caddy serves records with exposure = admins";
+        };
         exitNode = mkOption {
           type = types.listOf (types.enum everyone);
           default = [ "admins" ];
@@ -118,6 +131,13 @@
               };
               lan = {
                 address = cfg.routeLan;
+                groups = [
+                  "res-lan"
+                  "res-private"
+                ];
+              };
+              admins = {
+                address = "${cfg.adminsIp}/32";
                 groups = [
                   "res-lan"
                   "res-private"
@@ -215,6 +235,27 @@
           "netbird/sync_token".owner = "netbird-sync";
         };
 
+        networking.interfaces.lo.ipv4.addresses = [
+          {
+            address = cfg.adminsIp;
+            prefixLength = 32;
+          }
+        ];
+
+        # NetBird's rules for mal itself know ports, not addresses: family may use 443 on
+        # all of them. Behind another port, its rules tell admins from family.
+        networking.firewall =
+          let
+            redirect = "PREROUTING -i ${interface} -d ${cfg.adminsIp} -p tcp --dport 443 -j REDIRECT --to-ports ${toString cfg.adminsPort}";
+          in
+          {
+            extraCommands = ''
+              iptables -t nat -D ${redirect} 2>/dev/null || true
+              iptables -t nat -A ${redirect}
+            '';
+            extraStopCommands = "iptables -t nat -D ${redirect} 2>/dev/null || true";
+          };
+
         services.netbird = {
           enable = true;
           useRoutingFeatures = "both";
@@ -248,6 +289,7 @@
         homelab.ports.netbird = [
           config.services.netbird.clients.default.port
           cfg.proxyPort
+          cfg.adminsPort
         ];
         # The client reads its settings only when it starts, and the module does not
         # restart it when they change.

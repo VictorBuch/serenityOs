@@ -162,6 +162,7 @@
 
         homelab.records.paperless = {
           port = 28981;
+          exposure = "admins";
           openFirewall = true;
           tile = {
             title = "Paperless";

@@ -13,11 +13,16 @@
       smoothlessDomain = hl.smoothlessDomain;
       proxyPort = hl.netbird.proxyPort;
 
+      adminsPort = hl.netbird.adminsPort;
+
       # Every routed Service Record (records.nix), keyed by subdomain per domain.
+      # Those for admins are on a port of their own, and unknown everywhere else.
       recordsOn =
-        hostDomain:
+        admins: hostDomain:
         lib.mapAttrs' (_: r: lib.nameValuePair r.subdomain r) (
-          lib.filterAttrs (_: r: r.exposure != "lan" && r.domain == hostDomain) hl.records
+          lib.filterAttrs (
+            _: r: r.exposure != "lan" && (r.exposure == "admins") == admins && r.domain == hostDomain
+          ) hl.records
         );
 
       # --- HELPER FUNCTIONS ---
@@ -100,11 +105,11 @@
           }
         '';
 
-      mkWildcardHost = hostDomain: {
+      mkWildcardHost = admins: hostDomain: {
         useACMEHost = hostDomain;
-        serverAliases = [ "*.${hostDomain}:${toString proxyPort}" ];
+        serverAliases = lib.optional (!admins) "*.${hostDomain}:${toString proxyPort}";
         extraConfig =
-          lib.concatStrings (lib.mapAttrsToList (mkHandle hostDomain) (recordsOn hostDomain))
+          lib.concatStrings (lib.mapAttrsToList (mkHandle hostDomain) (recordsOn admins hostDomain))
           + ''
             # Unknown subdomain: close the connection
             handle {
@@ -189,10 +194,15 @@
               protocols h1 h2
               trusted_proxies static ${hl.netbird.range}
             }
+            servers :${toString adminsPort} {
+              protocols h1 h2 # HTTP/3 would announce this port to the browser
+            }
           '';
           virtualHosts = {
-            "*.${domain}" = mkWildcardHost domain;
-            "*.${smoothlessDomain}" = mkWildcardHost smoothlessDomain;
+            "*.${domain}" = mkWildcardHost false domain;
+            "*.${smoothlessDomain}" = mkWildcardHost false smoothlessDomain;
+            "*.${domain}:${toString adminsPort}" = mkWildcardHost true domain;
+            "*.${smoothlessDomain}:${toString adminsPort}" = mkWildcardHost true smoothlessDomain;
             # The proxy dials an address, so it names no host in the handshake, and
             # default_sni alone does not find a certificate for that.
             "https://:${toString proxyPort}" = {

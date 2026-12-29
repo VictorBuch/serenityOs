@@ -21,6 +21,7 @@
         homelab.records.music-assistant = {
           subdomain = "ma";
           port = 8095;
+          exposure = "public";
           # Host networking: LAN clients (desktop/mobile app) hit 8095 directly.
           openFirewall = true;
           tile = {

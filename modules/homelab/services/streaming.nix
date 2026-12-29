@@ -124,7 +124,7 @@
           };
           prowlarr = {
             port = 9696;
-            exposure = "private";
+            exposure = "admins";
             tile = {
               title = "Prowlarr";
               icon = "sh:prowlarr";

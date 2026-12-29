@@ -20,7 +20,7 @@
         homelab.records.crafty = {
           port = 8443;
           scheme = "https";
-          exposure = "private";
+          exposure = "admins";
           openFirewall = true;
           tile = {
             title = "Crafty";

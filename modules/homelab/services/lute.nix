@@ -35,6 +35,7 @@
 
         homelab.records.lute = {
           port = 5001;
+          exposure = "private";
           openFirewall = true;
           tile = {
             title = "Lute";

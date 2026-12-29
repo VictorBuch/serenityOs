@@ -330,6 +330,10 @@ pkgs.testers.runNixOSTest {
           port = 7004;
           exposure = "private";
         };
+        records.secret = {
+          port = 7005;
+          exposure = "admins";
+        };
       };
 
       virtualisation.vlans = [
@@ -379,6 +383,7 @@ pkgs.testers.runNixOSTest {
           address = [
             "/${domain}/${ip.malLan}"
             "/netbird.${domain}/${ip.wash}"
+            "/secret.${domain}/10.78.0.1"
             "/smoothless.test/${ip.malLan}"
           ];
         };
@@ -391,12 +396,14 @@ pkgs.testers.runNixOSTest {
       services.caddy.environmentFile = lib.mkForce null;
       services.caddy.enableReload = false;
       services.caddy.virtualHosts =
-        lib.genAttrs [ "*.${domain}" "*.smoothless.test" "https://:8444" ] (_: {
-          useACMEHost = lib.mkForce null;
-          extraConfig = lib.mkBefore "tls ${certs}/w.crt ${certs}/w.key";
-        })
+        lib.genAttrs
+          [ "*.${domain}" "*.smoothless.test" "*.${domain}:8446" "*.smoothless.test:8446" "https://:8444" ]
+          (_: {
+            useACMEHost = lib.mkForce null;
+            extraConfig = lib.mkBefore "tls ${certs}/w.crt ${certs}/w.key";
+          })
         # The services behind it, saying what they were told about the visitor.
-        // lib.genAttrs [ "http://:7001" "http://:7002" "http://:7003" "http://:7004" ] (_: {
+        // lib.genAttrs [ "http://:7001" "http://:7002" "http://:7003" "http://:7004" "http://:7005" ] (_: {
           extraConfig = ''
             @missing path /missing*
             respond @missing 404

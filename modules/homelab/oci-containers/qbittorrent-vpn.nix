@@ -37,7 +37,7 @@
             # Host port 8081 is mapped to pia-tun's container:8080.
             homelab.records.qbittorrent = {
               port = 8081;
-              exposure = "private";
+              exposure = "admins";
               openFirewall = true;
               tile = {
                 title = "qBittorrent";
@@ -156,7 +156,7 @@
             homelab.records.qui = {
               port = 7476;
               # OIDC handled by qui itself via pocket-id
-              exposure = "private";
+              exposure = "admins";
               openFirewall = true;
               tile = {
                 title = "qui";
@@ -240,7 +240,7 @@
             # Published via pia-tun, since mousehole shares its netns.
             homelab.records.mousehole = {
               port = 5010;
-              exposure = "private";
+              exposure = "admins";
               openFirewall = true;
               tile = {
                 title = "Mousehole";

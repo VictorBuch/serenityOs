@@ -68,8 +68,8 @@ homelab.netbird = {
 
 The code is `modules/homelab/services/_netbird/sync.py`, and `state.nix` beside it says
 what its input may hold. `nix flake check --no-build` tests the latter. Building
-`netbird-sync` tests its refusals without a server, and `test/run.sh` runs it against a
-real one in containers.
+`netbird-sync` tests its refusals, repairs, deletions and restarts against an in-memory
+NetBird, and `test/run.sh` runs it against a real one in containers.
 
 ### Secrets
 

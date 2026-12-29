@@ -108,6 +108,7 @@ let
     "one.${domain}"
     "login.${domain}"
     "two.smoothless.test"
+    "id.${domain}"
   ];
 
   device = {
@@ -279,6 +280,12 @@ pkgs.testers.runNixOSTest {
           port = 7005;
           exposure = "admins";
         };
+        # Pocket-ID's part: NetBird's server asks it for its settings, through the proxy.
+        records.id = {
+          port = 7006;
+          exposure = "public";
+          geoBlock = false; # wash asks, and has no country here
+        };
       };
 
       virtualisation.vlans = [
@@ -354,7 +361,25 @@ pkgs.testers.runNixOSTest {
             respond @missing 404
             respond "service {host} visitor={header.X-Real-IP} "
           '';
-        });
+        })
+        // {
+          "http://:7006".extraConfig = ''
+            header Content-Type application/json
+            respond /.well-known/openid-configuration `${
+              builtins.toJSON rec {
+                issuer = "https://id.${domain}";
+                authorization_endpoint = "${issuer}/authorize";
+                token_endpoint = "${issuer}/token";
+                jwks_uri = "${issuer}/jwks";
+                userinfo_endpoint = "${issuer}/userinfo";
+                response_types_supported = [ "code" ];
+                subject_types_supported = [ "public" ];
+                id_token_signing_alg_values_supported = [ "RS256" ];
+              }
+            }`
+            respond /jwks `{"keys":[]}`
+          '';
+        };
     };
 
     nas = {

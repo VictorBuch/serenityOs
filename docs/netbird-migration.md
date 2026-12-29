@@ -127,7 +127,8 @@ Vaultwarden runs on mal.
   server is then up within 36 s, and sites return by themselves. The first
   setting alone, or a `request_timeout` on Pocket-ID's own service, does not help.
   The cost: any public site that takes longer to start answering is cut off. The
-  real proxy allows 60 s, as WannaShare may take 40 s to read a receipt.
+  real proxy allows 60 s, as WannaShare may take 40 s to read a receipt; the server
+  is then up within 65 s. The container test covers this.
 - **Geo-blocking also hits wash itself** *(seen live)*. NetBird on wash reaches Pocket-ID
   by its public name, and Pangolin's country rules answered 401. `newt.nix` lets
   wash's address through; the NetBird proxy needs the same exception in Phase 4.
@@ -217,8 +218,9 @@ Vaultwarden runs on mal.
 ## Phase 0: test the risky parts
 
 Six throwaway NixOS containers: a fake wash, mal, LAN machine, public internet, and
-one device each for `admins` and `family`. The code is in
-[`netbird-phase0/`](netbird-phase0/); `run.sh` repeats every check except T7.
+one device each for `admins` and `family`. That code is gone (last in commit
+`8586b825`, `docs/netbird-phase0`). `modules/homelab/services/_netbird/test/run.sh` now
+repeats every check except T7, on the modules mal and wash really run.
 
 | #   | Question                                                                    | Result                                                                    |
 | --- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
@@ -390,8 +392,8 @@ passes every site to NetBird, so there is no `moved` list to go back to.
 5. In Cloudflare, nothing changes: every name already points to wash.
 6. After a week, delete `/var/lib/pangolin` on wash, and `/var/lib/tailscale` and
    `/var/lib/newt` on mal.
-7. `flake.lock` may be updated again. wash is back on the weekly rebuild, and on both
-   servers a rebuild now fails after 6 hours: one hung unnoticed from 2026-11-22 to
+7. `flake.lock` may be updated again. wash stays off the weekly rebuild until it can
+   read WannaShare from Gitea (403 on 2026-12-29). A rebuild now fails after 6 hours: one hung unnoticed from 2026-11-22 to
    2026-12-28, because a job that never ends does not count as failed.
 
 **Undo:** revert the commit and switch wash, then mal. Works until step 4 deletes the

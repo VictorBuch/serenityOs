@@ -1,4 +1,4 @@
-import json, re, shlex, time
+import base64, hashlib, json, re, shlex, time, urllib.parse
 
 DOMAIN = "victorbuch.test"
 MALLAN, NAS, CONTAINER, WEBSITE = "192.168.2.3", "192.168.2.4", "172.18.0.2", "203.0.113.80"
@@ -120,7 +120,7 @@ api("POST", "groups", dict(name="by-hand"))
 unit = lambda: sh(mal, "systemctl start netbird-sync", 200)[0]
 report = lambda: sh(mal, "sleep 3; journalctl -u 'ntfy-job@*' -o cat --no-pager | grep -E '^netbird-sync(:| f)' | tail -1")[1]
 code = unit()
-check("the unit's first run applies everything", code == 0 and len(ours()) == 20, sh(mal, "journalctl -u netbird-sync -o cat --no-pager | tail -30")[1])
+check("the unit's first run applies everything", code == 0 and len(ours()) == 21, sh(mal, "journalctl -u netbird-sync -o cat --no-pager | tail -30")[1])
 check("a clean run is not reported", report() == "netbird-sync: clean run, nothing sent", report())
 before = events()
 code, out = sync()
@@ -213,7 +213,7 @@ check("nobody else can say who the visitor is", "visitor=6.6.6.6" not in sh(owne
 names = lambda sni: set(re.findall(r"DNS:([^,\s]+)", sh(inet, f"echo | openssl s_client -connect 192.168.1.6:443 -servername {sni} 2>/dev/null | openssl x509 -noout -ext subjectAltName")[1]))
 out = sh(inet, f"curl -sS -m 20 --interface {CZ} -H 'Host: netbird.{DOMAIN}' https://one.{DOMAIN}/oauth2/.well-known/openid-configuration")[1]
 check("(a NetBird login sent over a site's connection fails)", '"issuer"' not in out, out)
-check("so a site's certificate does not cover NetBird", names(f"one.{DOMAIN}") == {f"one.{DOMAIN}", f"login.{DOMAIN}", "two.smoothless.test"}, names(f"one.{DOMAIN}"))
+check("so a site's certificate does not cover NetBird", names(f"one.{DOMAIN}") == {f"one.{DOMAIN}", f"login.{DOMAIN}", f"id.{DOMAIN}", "two.smoothless.test"}, names(f"one.{DOMAIN}"))
 check("nor NetBird's a site", names(f"netbird.{DOMAIN}") == {f"netbird.{DOMAIN}"}, names(f"netbird.{DOMAIN}"))
 
 # --- scans are noticed, and nobody can get another address banned. Each path imitates
@@ -331,6 +331,64 @@ restored = sh(wash, """set -e
     systemctl start netbird-server
     for _ in $(seq 60); do curl -sf http://127.0.0.1:8081/api/instance && break; sleep 1; done""", 120)
 check("a backup restores accounts, tokens and rules", code == 0 and restored[0] == 0 and ours() == kept and "after-the-backup" not in named("groups"), (out, restored))
+
+# --- mal goes away, and Pocket-ID with it
+def until(m, cmd, limit):
+    """Seconds until cmd succeeds, or None after limit."""
+    start = time.time()
+    while time.time() - start < limit:
+        if m.execute(f"timeout 6 bash -c {shlex.quote(cmd)} >/dev/null 2>&1")[0] == 0: return round(time.time() - start)
+        time.sleep(1)
+def backup_login(m):
+    """The dashboard's login with the backup account: password, token, API."""
+    site, secret = f"https://netbird.{DOMAIN}", "v" * 50
+    query = urllib.parse.urlencode(dict(client_id="netbird-dashboard", redirect_uri=f"{site}/nb-auth", response_type="code",
+        scope="openid profile email offline_access", state="s", nonce="n", code_challenge_method="S256",
+        code_challenge=base64.urlsafe_b64encode(hashlib.sha256(secret.encode()).digest()).decode().rstrip("=")))
+    out = sh(m, f"python3 /etc/browser.py '{site}/oauth2/auth?{query}' a@b.test Some-Password1!", 120)[1]
+    code = re.search(r"ended at \S+/nb-auth\?(?:\S*&)?code=([^&\s]+)", out)
+    reply = code and sh(m, f"curl -sS -m 20 -d grant_type=authorization_code -d client_id=netbird-dashboard -d code={code[1]} -d code_verifier={secret} --data-urlencode redirect_uri={site}/nb-auth {site}/oauth2/token")[1]
+    token = re.search(r'"id_token":\s*"([^"]+)"', reply or "")
+    me = token and sh(m, f"curl -sS -m 20 -H 'Authorization: Bearer {token[1]}' {site}/api/users/current")[1]
+    ok = '"a@b.test"' in (me or "")
+    if not ok: print("backup login:", out, reply, me)
+    return ok
+def server_restarts(when):
+    sh(wash, "systemctl restart netbird-server")
+    seconds = until(wash, "curl -sf -m 2 http://127.0.0.1:8081/api/instance", 150)
+    print(f"server restart, {when}: {seconds} s")
+    check(f"the server restarts, {when}", seconds is not None, sh(wash, "journalctl -u netbird-server -o cat --no-pager | tail -20")[1])
+
+sh(wash, "systemctl restart netbird-proxy")
+until(inet, f"curl -sf -m 5 https://one.{DOMAIN} --interface {CZ}", 90)
+out = visit(f"one.{DOMAIN}", CZ, "-H 'X-Forwarded-For: 6.6.6.6'")
+check("a restarted proxy, on a new mesh address, still passes on the visitor's", f"visitor={CZ} " in out, out)
+api("POST", "identity-providers", dict(type="pocketid", name="Pocket-ID", issuer=f"https://id.{DOMAIN}", client_id="nb", client_secret="s"))
+time.sleep(2)
+check("the backup account logs in beside Pocket-ID", backup_login(inet))
+
+# A cut link is harsher than a shutdown: the proxy goes on using connections that are dead.
+sh(inet, f"for i in 1 2 3; do curl -sS -m 10 https://id.{DOMAIN}/.well-known/openid-configuration; done")
+sh(mal, "ip link set eth1 down"); time.sleep(1)
+server_restarts("mal's link just cut")
+check("the backup account logs in, mal's link cut", backup_login(inet))
+sh(mal, "ip link set eth1 up; ip route replace 203.0.113.0/24 via 192.168.1.2")
+check("sites return by themselves with mal's link", until(inet, f"curl -sf -m 5 https://two.smoothless.test", 120) is not None)
+sh(mal, "systemctl restart netbird netbird-login", 200); time.sleep(20)
+access("after NetBird restarts on mal")
+
+mal.shutdown(); time.sleep(45)
+check("the backup account logs in, mal off", backup_login(inet))
+server_restarts("mal off")
+check("the backup account logs in after that restart", backup_login(inet))
+check("mal off: admins have no DNS, and nothing leaks", sh(owner, "getent ahostsv4 off.example")[0] != 0 and asked(owner, "off.example") == set())
+sh(owner, "netbird-nb down"); time.sleep(3)
+check("mal off: switching NetBird off brings DNS back", asked(owner, "down.example") == {"192.168.1.5"})
+sh(owner, "netbird-nb up"); time.sleep(5)
+for m in (owner, family): sh(m, "systemctl restart netbird-nb")
+for m in (owner, family):
+    check(f"mal off: {m.name} finds the server and reconnects", until(m, "netbird-nb status -d | grep -q 'Management: Connected'", 90) is not None, sh(m, "netbird-nb status -d")[1])
+check("mal off: the backup account logs in from a device", backup_login(owner))
 
 print("ALL PASS" if all(results) else f"{results.count(False)} FAILED", len(results))
 assert all(results)

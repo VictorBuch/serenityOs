@@ -14,9 +14,10 @@ url=$(lock '.url // "https://github.com/\(.owner)/\(.repo)/archive/\(.rev).tar.g
 
 docker inspect $name >/dev/null 2>&1 ||
   docker run -d --name $name --privileged --cgroupns=private -v "$repo/modules:/src/modules:ro" -v "$repo/packages:/src/packages:ro" -v /nix \
-    -e "URL=$url" -e "HASH=$(lock .narHash)" nixos/nix:latest sleep infinity >/dev/null
+    nixos/nix:latest sleep infinity >/dev/null
 
-docker exec -i $name sh -s <<'IN'
+# Passed here and not to `docker run`, so a kept container follows flake.lock.
+docker exec -i -e "URL=$url" -e "HASH=$(lock .narHash)" $name sh -s <<'IN'
 set -eu
 # The test driver expects these from its host; the nix image has none of them.
 mkdir -p /run /usr/lib /var /nix/state

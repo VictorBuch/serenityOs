@@ -46,7 +46,8 @@
         # Options given by hand come last, so they win.
         text = ''
           ip=$(ip -4 -j addr show dev ${interface} 2>/dev/null | jq -r '.[0].addr_info[0].local // empty') || true
-          exec python3 ${script} --state ${stateFile} \
+          # -u: a run that is killed halfway still logs what it changed.
+          exec python3 -u ${script} --state ${stateFile} \
             --token-file ${config.sops.secrets."netbird/sync_token".path} ''${ip:+--peer-ip "$ip"} "$@"
         '';
       };
@@ -318,7 +319,8 @@
           ];
           script = ''
             # The address appears once mal is connected, names once AdGuard has started.
-            for _ in $(seq 60); do
+            # A lookup can block for seconds, so this counts time and not tries.
+            while [ "$SECONDS" -lt 60 ]; do
               ip -4 addr show dev ${interface} 2>/dev/null | grep -q inet \
                 && getent ahosts ${hl.netbirdHost} >/dev/null && break
               sleep 1
@@ -329,6 +331,8 @@
             Type = "oneshot";
             User = "netbird-sync";
             TimeoutStartSec = "5min";
+            # A switch that stops a run is no failure. A timeout still is one.
+            SuccessExitStatus = "SIGTERM";
             NoNewPrivileges = true;
             ProtectSystem = "strict";
             ProtectHome = true;

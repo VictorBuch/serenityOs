@@ -29,6 +29,10 @@
           5335
         ];
 
+        # openresolv drops every other nameserver once 127.0.0.1 is listed, and with it
+        # mal's 1.1.1.1 fallback for when AdGuard is down.
+        networking.resolvconf.extraConfig = "resolv_conf_local_only=NO";
+
         # Configure Unbound as the recursive DNS resolver
         services.unbound = {
           enable = true;

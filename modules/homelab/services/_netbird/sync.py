@@ -389,7 +389,9 @@ class Sync:
             self.check_domains()
         if not self.self_id:
             self.problems.append(
-                f"no peer has the address {self.peer_ip}" if self.peer_ip else "mal has not joined yet (no --peer-ip)"
+                f"no peer has the address {self.peer_ip}"
+                if self.peer_ip
+                else "mal has no mesh address: NetBird is not connected here, or mal has not joined yet (no --peer-ip)"
             )
         # Counted apart: many public sites must not make room for deleting all access rules.
         for what, ours in (("public sites", lambda k: k == "services"), ("other objects", lambda k: k != "services")):

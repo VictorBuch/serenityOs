@@ -40,7 +40,8 @@ else
   tags=x
   body=$(tail -n 15 <<<"$log")
 fi
-secs=$(journalctl "_SYSTEMD_INVOCATION_ID=$id" -o json | jq -s \
+# INVOCATION_ID adds systemd's own start and stop lines, so a silent wait counts too.
+secs=$(journalctl "_SYSTEMD_INVOCATION_ID=$id" + "INVOCATION_ID=$id" -o json | jq -s \
   'if length > 0 then (.[-1].__REALTIME_TIMESTAMP | tonumber) - (.[0].__REALTIME_TIMESTAMP | tonumber) else 0 end / 1e6 | floor')
 body="Ran $((secs / 60))m $((secs % 60))s."$'\n\n'"$body"
 

@@ -130,6 +130,16 @@ sh(mal, "systemctl restart netbird netbird-login", 200); time.sleep(10)
 check("mal reconnects after a restart, the one-off key being used up", connected() and api("GET", "peers")[0]["ip"] == MESH and len(api("GET", "peers")) == 1)
 check("NetBird leaves port 53 on mal alone", "netbird" not in sh(mal, "ss -lunp | grep ':53 '")[1] and sh(mal, "systemctl restart dnsmasq && getent hosts home.victorbuch.test")[0] == 0)
 
+sh(mal, "systemctl stop dnsmasq; systemd-run --on-active=5 --timer-property=AccuracySec=100ms systemctl start dnsmasq")
+code, out = sh(mal, "systemctl start netbird-sync", 40)
+check("the unit waits for DNS, and no longer than that", code == 0, out)
+hook = "$(systemctl show -P ExecStart ntfy-job@x | grep -o '/nix/store/[^ ;]*' | head -1)"
+out = sh(mal, f"DRY_RUN=1 MONITOR_SERVICE_RESULT=exit-code MONITOR_UNIT=netbird-sync.service MONITOR_INVOCATION_ID=$(systemctl show -P InvocationID netbird-sync) {hook}")[1]
+check("a report counts the wait", re.search(r"Ran 0m ([4-9]|[1-3]\d)s", out), out)
+sh(mal, "systemctl stop dnsmasq; systemctl start --no-block netbird-sync; sleep 3; systemctl stop netbird-sync; systemctl start dnsmasq")
+out = sh(mal, "systemctl show -P Result netbird-sync")[1]
+check("a run stopped by a switch is no failure", out == "success" and report() == "netbird-sync: clean run, nothing sent", out + report())
+
 G = {n: g["id"] for n, g in named("groups").items()}
 check("devices join", join(owner, key("a", [G["nix-admins"]])) and join(family, key("f", [G["nix-family"]])))
 seen = {p["name"]: p.get("connection_ip") for p in api("GET", "peers")}

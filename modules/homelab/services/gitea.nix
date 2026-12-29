@@ -10,7 +10,6 @@
 
     let
       gitea = config.homelab.records.gitea;
-      fqdn = "${gitea.subdomain}.${gitea.domain}";
       user = config.user;
       giteaDir = "/var/lib/gitea";
       giteaUser = "gitea";
@@ -79,7 +78,7 @@
 
               # SSH configuration
               DISABLE_SSH = false;
-              SSH_DOMAIN = fqdn;
+              SSH_DOMAIN = gitea.fqdn;
               SSH_PORT = 2222;
               START_SSH_SERVER = true;
               SSH_LISTEN_HOST = "0.0.0.0";

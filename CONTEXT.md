@@ -102,6 +102,8 @@ Who can reach a Service Record from outside the house. `public` is open to the
 internet, `sso` is on the internet behind the edge's login, `private` needs a
 device on the mesh, `admins` needs an admin's device on the mesh, even at home,
 and `lan` has no hostname at all. On the LAN, none of the others adds a login.
+What a level means is defined once, in the table at the top of `records.nix`. Other
+modules read the record's facts (`servedTo`, `onInternet`, `login`), not the level.
 _Option_: `homelab.records.<name>.exposure`
 _Avoid_: visibility, access level
 

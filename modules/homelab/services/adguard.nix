@@ -130,10 +130,10 @@
               ]
               # Only admins have a route to that address (netbird.nix).
               ++ lib.mapAttrsToList (_: r: {
-                domain = "${r.subdomain}.${r.domain}";
+                domain = r.fqdn;
                 answer = hl.netbird.adminsIp;
                 enabled = true;
-              }) (lib.filterAttrs (_: r: r.exposure == "admins") hl.records);
+              }) (lib.filterAttrs (_: r: r.servedTo == "admins") hl.records);
             };
             filters = [
               {

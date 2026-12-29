@@ -23,13 +23,9 @@
       options.homelab.netbirdProxy = {
         hosts = lib.mkOption {
           type = lib.types.listOf lib.types.str;
-          default =
-            let
-              hl = self.nixosConfigurations.mal.config.homelab;
-            in
-            map (r: "${r.subdomain}.${r.domain}") (
-              lib.filter (r: lib.elem r.exposure hl.netbird.publicExposures) (lib.attrValues hl.records)
-            );
+          default = map (r: r.fqdn) (
+            lib.filter (r: r.onInternet) (lib.attrValues self.nixosConfigurations.mal.config.homelab.records)
+          );
           defaultText = "every public and sso record of mal";
           description = "Hostnames the proxy can serve; each is named in its certificate";
         };

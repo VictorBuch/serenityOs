@@ -9,7 +9,63 @@
 # not. Records reserve their own port; a module adds internal ones by hand.
 # Two owners claiming one port fails evaluation instead of crash-looping a
 # unit at runtime.
+let
+  # What each Exposure means. Other modules read these facts from the record and
+  # never compare `exposure` itself, so a new level is a new row here.
+  #   servedTo:   whom Caddy serves it to; null means not at all
+  #   onInternet: NetBird's proxy on wash passes it on
+  #   login:      that proxy asks for a NetBird login first
+  exposures = {
+    public = {
+      servedTo = "everyone";
+      onInternet = true;
+      login = false;
+    };
+    sso = {
+      servedTo = "everyone";
+      onInternet = true;
+      login = true;
+    };
+    private = {
+      servedTo = "everyone";
+      onInternet = false;
+      login = false;
+    };
+    admins = {
+      servedTo = "admins";
+      onInternet = false;
+      login = false;
+    };
+    lan = {
+      servedTo = null;
+      onInternet = false;
+      login = false;
+    };
+  };
+in
 {
+  perSystem =
+    { pkgs, lib, ... }:
+    let
+      sound =
+        e:
+        lib.attrNames e == [
+          "login"
+          "onInternet"
+          "servedTo"
+        ]
+        && (e.login -> e.onInternet)
+        # The port for the proxy serves only these.
+        && (e.onInternet -> e.servedTo == "everyone");
+      wrong = lib.attrNames (lib.filterAttrs (_: e: !sound e) exposures);
+    in
+    {
+      checks.exposures =
+        lib.throwIf (wrong != [ ])
+          "exposures with a missing or contradictory fact: ${lib.concatStringsSep ", " wrong}"
+          (pkgs.writeText "exposures" "ok");
+    };
+
   flake.modules.nixos.homelab =
     {
       config,
@@ -70,13 +126,7 @@
               description = "How the backend is dialed. https backends are self-signed; verification is skipped.";
             };
             exposure = mkOption {
-              type = types.enum [
-                "public"
-                "sso"
-                "private"
-                "admins"
-                "lan"
-              ];
+              type = types.enum (lib.attrNames exposures);
               default = "sso";
               description = ''
                 public:  on the internet, no auth screen (the app authenticates itself)
@@ -135,6 +185,31 @@
               };
             };
 
+            servedTo = mkOption {
+              type = types.nullOr (
+                types.enum [
+                  "everyone"
+                  "admins"
+                ]
+              );
+              readOnly = true;
+              description = "Whom Caddy serves this to, from `exposure`; null means not at all";
+            };
+            onInternet = mkOption {
+              type = types.bool;
+              readOnly = true;
+              description = "Whether NetBird's proxy passes this on, from `exposure`";
+            };
+            login = mkOption {
+              type = types.bool;
+              readOnly = true;
+              description = "Whether NetBird's proxy asks for a login first, from `exposure`";
+            };
+            fqdn = mkOption {
+              type = types.str;
+              readOnly = true;
+              description = "Full hostname; leads nowhere when servedTo is null";
+            };
             url = mkOption {
               type = types.str;
               readOnly = true;
@@ -148,11 +223,13 @@
           };
 
           config = {
+            inherit (exposures.${config.exposure}) servedTo onInternet login;
+            fqdn = "${config.subdomain}.${config.domain}";
             url =
-              if config.exposure == "lan" then
+              if config.servedTo == null then
                 "http://${hl.nixosIp}:${toString config.port}"
               else
-                "https://${config.subdomain}.${config.domain}";
+                "https://${config.fqdn}";
             upstream = "${config.scheme}://${config.host}:${toString config.port}";
           };
         }
@@ -167,11 +244,9 @@
         lib.groupBy' (acc: r: acc ++ [ r.owner ]) [ ] (r: toString r.port) reservations
       );
 
-      routed = lib.filterAttrs (_: r: r.exposure != "lan") records;
+      routed = lib.filterAttrs (_: r: r.servedTo != null) records;
       hostClashes = lib.filterAttrs (_: names: lib.length names > 1) (
-        lib.groupBy' (acc: n: acc ++ [ n ]) [ ] (n: "${routed.${n}.subdomain}.${routed.${n}.domain}") (
-          lib.attrNames routed
-        )
+        lib.groupBy' (acc: n: acc ++ [ n ]) [ ] (n: routed.${n}.fqdn) (lib.attrNames routed)
       );
     in
     {
@@ -200,7 +275,7 @@
         homelab.ports = lib.mapAttrs (_: r: [ r.port ]) (lib.filterAttrs (_: r: r.port != null) records);
 
         networking.firewall.allowedTCPPorts = lib.mapAttrsToList (_: r: r.port) (
-          lib.filterAttrs (_: r: r.port != null && (r.openFirewall || r.exposure == "lan")) records
+          lib.filterAttrs (_: r: r.port != null && (r.openFirewall || r.servedTo == null)) records
         );
 
         assertions =

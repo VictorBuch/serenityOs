@@ -18,11 +18,9 @@
       # Every routed Service Record (records.nix), keyed by subdomain per domain.
       # Those for admins are on a port of their own, and unknown everywhere else.
       recordsOn =
-        admins: hostDomain:
+        servedTo: hostDomain:
         lib.mapAttrs' (_: r: lib.nameValuePair r.subdomain r) (
-          lib.filterAttrs (
-            _: r: r.exposure != "lan" && (r.exposure == "admins") == admins && r.domain == hostDomain
-          ) hl.records
+          lib.filterAttrs (_: r: r.servedTo == servedTo && r.domain == hostDomain) hl.records
         );
 
       # --- HELPER FUNCTIONS ---
@@ -101,11 +99,11 @@
           }
         '';
 
-      mkWildcardHost = admins: hostDomain: {
+      mkWildcardHost = servedTo: hostDomain: {
         useACMEHost = hostDomain;
-        serverAliases = lib.optional (!admins) "*.${hostDomain}:${toString proxyPort}";
+        serverAliases = lib.optional (servedTo == "everyone") "*.${hostDomain}:${toString proxyPort}";
         extraConfig =
-          lib.concatStrings (lib.mapAttrsToList (mkHandle hostDomain) (recordsOn admins hostDomain))
+          lib.concatStrings (lib.mapAttrsToList (mkHandle hostDomain) (recordsOn servedTo hostDomain))
           + ''
             # Unknown subdomain: close the connection
             handle {
@@ -191,10 +189,10 @@
             }
           '';
           virtualHosts = {
-            "*.${domain}" = mkWildcardHost false domain;
-            "*.${smoothlessDomain}" = mkWildcardHost false smoothlessDomain;
-            "*.${domain}:${toString adminsPort}" = mkWildcardHost true domain;
-            "*.${smoothlessDomain}:${toString adminsPort}" = mkWildcardHost true smoothlessDomain;
+            "*.${domain}" = mkWildcardHost "everyone" domain;
+            "*.${smoothlessDomain}" = mkWildcardHost "everyone" smoothlessDomain;
+            "*.${domain}:${toString adminsPort}" = mkWildcardHost "admins" domain;
+            "*.${smoothlessDomain}:${toString adminsPort}" = mkWildcardHost "admins" smoothlessDomain;
             # The proxy dials an address, so it names no host in the handshake, and
             # default_sni alone does not find a certificate for that.
             "https://:${toString proxyPort}" = {

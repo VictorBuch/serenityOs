@@ -90,15 +90,6 @@
             whose user has the role admin: network_admin may not touch services.
           '';
         };
-        publicExposures = mkOption {
-          type = types.listOf types.str;
-          readOnly = true;
-          default = [
-            "public"
-            "sso"
-          ];
-          description = "Exposures reachable from the internet";
-        };
         proxyPort = mkOption {
           type = types.port;
           default = 8444;
@@ -229,12 +220,12 @@
         }
         // lib.optionalAttrs cfg.publish {
           services = lib.mapAttrs (_: r: {
-            domain = "${r.subdomain}.${r.domain}";
+            domain = r.fqdn;
             port = cfg.proxyPort;
             # Who may open it after logging in to NetBird; empty means no login.
-            login = lib.optionals (r.exposure == "sso") everyone;
+            login = lib.optionals r.login everyone;
             countries = lib.optionals r.geoBlock r.geoAllow;
-          }) (lib.filterAttrs (_: r: lib.elem r.exposure cfg.publicExposures) hl.records);
+          }) (lib.filterAttrs (_: r: r.onInternet) hl.records);
         };
 
         sops.secrets = {

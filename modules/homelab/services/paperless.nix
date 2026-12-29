@@ -215,7 +215,7 @@
 
             # URL settings
             PAPERLESS_URL = paperless.url;
-            PAPERLESS_ALLOWED_HOSTS = "${paperless.subdomain}.${paperless.domain},${config.homelab.nixosIp}";
+            PAPERLESS_ALLOWED_HOSTS = "${paperless.fqdn},${config.homelab.nixosIp}";
             PAPERLESS_CORS_ALLOWED_HOSTS = paperless.url;
 
             # Features

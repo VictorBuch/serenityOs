@@ -11,7 +11,6 @@
       cfg = config.homelab.romm;
       hl = config.homelab;
       romm = hl.records.romm;
-      vhost = "${romm.subdomain}.${romm.domain}";
       # Behind nginx, loopback only
       apiPort = 8094;
       redisPort = 6383;
@@ -102,7 +101,7 @@
           });
           port = apiPort;
           redis.port = redisPort;
-          nginx.virtualHost = vhost;
+          nginx.virtualHost = romm.fqdn;
           environmentFile = config.sops.templates."romm.env".path;
           extraEnvironment = {
             ROMM_BASE_URL = romm.url;
@@ -112,7 +111,7 @@
           };
         };
 
-        services.nginx.virtualHosts.${vhost}.listen = [
+        services.nginx.virtualHosts.${romm.fqdn}.listen = [
           {
             addr = "127.0.0.1";
             inherit (romm) port;

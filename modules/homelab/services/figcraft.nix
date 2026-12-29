@@ -10,7 +10,7 @@
       settings = (pkgs.formats.toml { }).generate "figcraft-server.toml" {
         listen = "127.0.0.1:${toString record.port}";
         data = "/var/lib/figcraft-server";
-        public_url = "wss://${record.subdomain}.${record.domain}/";
+        public_url = "wss://${record.fqdn}/";
         trusted_proxy = "127.0.0.1";
         max_file_mb = 512;
       };

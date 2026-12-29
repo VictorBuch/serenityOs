@@ -100,7 +100,7 @@ check("refused while the domains are not set up for the proxy", code != 0 and f"
 tok = re.search(r"nbx_\S+", sh(wash, "netbird-server --config $(systemctl cat netbird-server | grep -o '/nix/store/[^ ]*config.yaml') token create --name proxy")[1])
 sh(wash, f"mkdir -p /run/secrets; echo NB_PROXY_TOKEN={tok and tok[0]} > /run/secrets/netbird-proxy.env; systemctl start netbird-proxy")
 for _ in range(40):
-    if "127.0.0.1:8443" in sh(wash, "ss -ltn")[1]: break
+    if "127.0.0.1:8445" in sh(wash, "ss -ltn")[1]: break
     time.sleep(1)
 time.sleep(5)
 for d in (DOMAIN, "smoothless.test"):

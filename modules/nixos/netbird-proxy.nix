@@ -17,7 +17,7 @@
     let
       cfg = config.homelab.netbirdProxy;
       host = "netbird.${config.homelab.domain}";
-      address = "127.0.0.1:8443";
+      address = "127.0.0.1:8445"; # Pangolin's Gerbil has 8443
       cert = "netbird-proxy";
     in
     {

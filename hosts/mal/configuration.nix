@@ -229,6 +229,10 @@ in
   ];
 
   homelab = {
+    # Registers the public and sso sites with NetBird's proxy. Which of them it serves
+    # is decided on wash (homelab.netbirdProxy.moved).
+    netbird.publish = true;
+
     tailscale = {
       advertiseExitNode = true;
       useRoutingFeatures = "both"; # Act as both client and server

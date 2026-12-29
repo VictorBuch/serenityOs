@@ -80,7 +80,7 @@ pythonPackages.buildPythonApplication rec {
     hash = "sha256-gqwoyINuP54ve6R2OonLUT2oZYmpjvUopyWbJ+stJrE=";
   };
 
-  build-system = [ pythonPackages.flit-core ];
+  build-system = [ pythonPackages.flit-core_3 ];
 
   dependencies = with pythonPackages; [
     flask-sqlalchemy

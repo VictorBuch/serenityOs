@@ -19,6 +19,20 @@ in
               ];
             })
           );
+
+      # Their tests need pytest-asyncio 0.26, which breaks on pytest 9.2.
+      hyperion-py =
+        expiring.onBump pyPrev.hyperion-py "0.7.6" "retest the build with its tests on"
+          (pyPrev.hyperion-py.overridePythonAttrs { doCheck = false; });
+      aiopyarr =
+        expiring.onBump pyPrev.aiopyarr "23.4.0" "retest the build with its tests on"
+          (pyPrev.aiopyarr.overridePythonAttrs { doCheck = false; });
+
+      # Pins pycryptodome 3, nixpkgs ships 4. Fixed in nixpkgs by a9ac6891c.
+      python-roborock =
+        expiring.when (pyPrev.python-roborock ? pythonRelaxDeps || pyPrev.python-roborock.version != "7.26.1")
+          "nixpkgs has the python-roborock fix: drop this override"
+          (pyPrev.python-roborock.overridePythonAttrs { pythonRelaxDeps = [ "pycryptodome" ]; });
     })
   ];
 
@@ -27,12 +41,6 @@ in
 
   # Herdr: mouse-first terminal multiplexer (flake ships only a package)
   herdr = inputs.herdr.packages.${final.stdenv.hostPlatform.system}.default;
-
-  # Mealie's database was already upgraded by 3.33.0 when nixpkgs was rolled back to a
-  # revision with 3.31.0, which cannot read it. Never go below 3.32.0 again.
-  mealie =
-    expiring.atVersion prev.mealie "3.33.0" "drop this pin and the nixpkgs-mealie input"
-      inputs.nixpkgs-mealie.legacyPackages.${final.stdenv.hostPlatform.system}.mealie;
 
   # Lute v3 - language learning web application
   lute-v3 = final.callPackage ../packages/lute-v3 { };

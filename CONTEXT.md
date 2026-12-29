@@ -111,3 +111,11 @@ Service Record reserves its port automatically; modules reserve internal ports
 (Redis, hyperhdr's 8090/8092) by hand. Two owners of one port is an eval error.
 _Option_: `homelab.ports.<owner>`
 _Avoid_: port registry, port map
+
+**Mesh State**:
+Everything NetBird should know: groups, networks, policies, nameservers, routes and
+public sites. Generated from the Service Records and written to NetBird by
+`netbird-sync`. A field or group that does not exist is an eval error. What NetBird
+holds right now is not the Mesh State; the sync makes the two match.
+_Option_: `homelab.netbird.state` (`modules/homelab/services/_netbird/state.nix`)
+_Avoid_: the state, NetBird config, desired state

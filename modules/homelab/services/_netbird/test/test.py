@@ -271,6 +271,7 @@ def refused(label, word, **kw):
     code, out = sync(**kw)
     check(f"refused, nothing changed: {label}", code != 0 and word in out and ours() == before and events() == count, out)
 refused("no records", "Service Records empty", state=edited(".nameservers.home.domains = []"))
+refused("an unknown group", "'famly'", state=edited('.policies["family-dns"].rule.sources = ["famly"]'))
 refused("an empty state", "lists no", state=edited(".groups = {} | .policies = {} | .networks = {} | .nameservers = {} | .routes = {}"))
 fewer = '.routes = {} | del(.networks.home.resources.lan) | .policies |= with_entries(select(.key | startswith("admins")))'
 sites = ".services += (reduce range(40) as $i ({}; .[\"s\\($i)\"] = {domain: \"s\\($i).victorbuch.test\", port: 8444, login: [], countries: []}))"

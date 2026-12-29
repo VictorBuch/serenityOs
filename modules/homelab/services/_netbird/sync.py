@@ -59,6 +59,46 @@ class Refused(Exception):
     pass
 
 
+def unknown_names(state):
+    """Fields and groups in the state that do not exist. Nix checks this too (state.nix), but not
+    a state made by hand. NetBird would ignore the field, or the run would stop halfway."""
+    problems = []
+
+    def fields(where, given, known):
+        problems.extend(f"{where} has an unknown field '{f}'" for f in given if f not in known)
+
+    def groups(where, names):
+        if state.get("groups"):  # none at all is refused elsewhere
+            problems.extend(f"{where} names an unknown group '{g}'" for g in names if g not in state["groups"])
+
+    def entry(kind, where, given):
+        known = {
+            "groups": {"peers"},
+            "networks": {*DEFAULTS["networks"], *CHILDREN},
+            "policies": DEFAULTS["policies"].keys() - {"rules"} | {"rule"},
+            "services": DEFAULTS["services"].keys() - {"other"},
+        }.get(kind, DEFAULTS[kind])
+        fields(where, given, known)
+        if "rule" in given:
+            fields(where, given["rule"], RULE)
+        for part in (given, given.get("rule", {})):
+            for field in GROUP_FIELDS:
+                groups(where, part.get(field) or [])
+            groups(where, part.get("authorized_groups") or {})
+
+    fields("the state", state, {"url", "account", *KINDS} - set(CHILDREN))
+    fields("account", state["account"], ("range", "ipv6Groups"))
+    groups("account", state["account"].get("ipv6Groups", []))
+    for kind in KINDS:
+        for name, given in state.get(kind, {}).items():
+            entry(kind, f"{kind} {name}", given)
+            if kind == "networks":
+                for child in CHILDREN:
+                    for n, g in given.get(child, {}).items():
+                        entry(child, f"{child} {name}/{n}", g)
+    return problems
+
+
 def service_body(domain, port, login, countries, peer):
     """One public site: every path goes to Caddy on mal, which picks the service by name."""
     body = {
@@ -430,6 +470,13 @@ def main():
 
     with open(args.state) as f:
         state = json.load(f)
+    if unknown := unknown_names(state):
+        if not args.dry_run:
+            raise Refused("; ".join(unknown))
+        for problem in unknown:
+            print(f"would refuse: {problem}")
+        print("dry run: no plan, since the state has unknown names")
+        return
     try:
         with open(args.token_file) as f:
             api = Api(state["url"], f.read().strip())

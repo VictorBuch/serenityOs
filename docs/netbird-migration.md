@@ -58,13 +58,18 @@ homelab.netbird = {
   a quarter of its public sites or of its other objects (`--allow-deletes` overrides
   that), when the address range differs, when IPv6 is on for anyone but `admins`, or
   when a site's domain is not validated yet.
+- Also refuses a state with fields or groups that do not exist. Nix rejects those first,
+  along with rules that cannot do anything, such as one without sources; the refusal is
+  for states made by hand.
 - A failure leaves the running setup alone and fails the systemd unit.
 - Warns when its API token has under 30 days left. The token belongs to a service
   user with the role `network_admin`, which cannot change people or settings. Phase 4
   needs `admin`, see "Known traps".
 
-The code is `modules/homelab/services/_netbird/sync.py`; `test/run.sh` beside it
-runs it against a real server in containers.
+The code is `modules/homelab/services/_netbird/sync.py`, and `state.nix` beside it says
+what its input may hold. `nix flake check --no-build` tests the latter. Building
+`netbird-sync` tests its refusals without a server, and `test/run.sh` runs it against a
+real one in containers.
 
 ### Secrets
 

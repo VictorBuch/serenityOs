@@ -5,6 +5,12 @@
 # NetBird ignores the NixOS firewall on its own interface, so the policies here
 # are the only thing between a device on the mesh and every port on mal.
 {
+  perSystem =
+    { pkgs, ... }:
+    {
+      checks.netbird-state = import ./_netbird/test/state.nix { inherit pkgs; };
+    };
+
   flake.modules.nixos.homelab =
     {
       config,
@@ -24,6 +30,11 @@
 
       interface = "wt0";
       stateFile = (pkgs.formats.json { }).generate "netbird-sync.json" cfg.state;
+      # Cannot be built, and so not deployed, unless it passes its checks with this state.
+      script = pkgs.runCommand "netbird-sync.py" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+        python3 ${./_netbird/test/sync.py} ${./_netbird/sync.py} ${stateFile}
+        cp ${./_netbird/sync.py} $out
+      '';
       sync = pkgs.writeShellApplication {
         name = "netbird-sync";
         runtimeInputs = with pkgs; [
@@ -35,7 +46,7 @@
         # Options given by hand come last, so they win.
         text = ''
           ip=$(ip -4 -j addr show dev ${interface} 2>/dev/null | jq -r '.[0].addr_info[0].local // empty') || true
-          exec python3 ${./_netbird/sync.py} --state ${stateFile} \
+          exec python3 ${script} --state ${stateFile} \
             --token-file ${config.sops.secrets."netbird/sync_token".path} ''${ip:+--peer-ip "$ip"} "$@"
         '';
       };
@@ -93,11 +104,7 @@
           default = 8444;
           description = "Where Caddy listens for NetBird's proxy";
         };
-        state = mkOption {
-          type = types.attrs;
-          readOnly = true;
-          description = "Input of netbird-sync. Names get the prefix nix-, and \"self\" is mal's own peer.";
-        };
+        state = import ./_netbird/state.nix { inherit lib; };
       };
 
       config = {

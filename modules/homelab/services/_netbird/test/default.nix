@@ -190,9 +190,12 @@ pkgs.testers.runNixOSTest {
       imports = [
         ./sops-stub.nix
         (import ../../../facts.nix).flake.modules.nixos.homelab-facts
-        (import ../../../../nixos/traefik.nix).flake.modules.nixos.traefik
-        (import ../../../../nixos/netbird-proxy.nix { self = null; }).flake.modules.nixos.netbird-proxy
-        (import ../../../../nixos/netbird-server.nix).flake.modules.nixos.netbird-server
+      ]
+      ++ map (file: file.flake.modules.nixos.netbird-edge) [
+        (import ../../../../nixos/netbird-edge.nix)
+        (import ../../../../nixos/netbird-server.nix)
+        (import ../../../../nixos/netbird-proxy.nix { self = null; })
+        (import ../../../../nixos/traefik.nix)
       ];
       homelab.domain = domain;
       homelab.netbirdProxy = { inherit hosts; };

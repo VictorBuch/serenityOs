@@ -3,10 +3,10 @@
 # logins that mal's netbird-sync writes. Banned addresses never get here: the CrowdSec
 # firewall bouncer drops them in the kernel.
 #
-# It serves every `public` and `sso` record. Needs traefik.nix.
+# It serves every `public` and `sso` record. Part of netbird-edge.nix.
 { self, ... }:
 {
-  flake.modules.nixos.netbird-proxy =
+  flake.modules.nixos.netbird-edge =
     {
       config,
       lib,
@@ -15,7 +15,6 @@
     }:
     let
       cfg = config.homelab.netbirdProxy;
-      host = "netbird.${config.homelab.domain}";
       address = "127.0.0.1:8445"; # Pangolin's Gerbil has 8443
       cert = "netbird-proxy";
     in
@@ -33,29 +32,18 @@
 
       config = {
         sops.secrets."netbird/proxy_token" = { };
-        sops.secrets."cloudflare/api_token" = { };
         sops.templates."netbird-proxy.env" = {
           content = "NB_PROXY_TOKEN=${config.sops.placeholder."netbird/proxy_token"}";
           restartUnits = [ "netbird-proxy.service" ];
         };
-        sops.templates."acme-cloudflare.env".content = "CLOUDFLARE_DNS_API_TOKEN=${
-          config.sops.placeholder."cloudflare/api_token"
-        }";
 
         # Every name written out, and no wildcard. Browsers reuse one connection for all
         # names its certificate covers, so with a wildcard a login at netbird.* would
         # arrive here, where nobody knows that name. netbird-server.nix has the other half.
-        security.acme = {
-          acceptTerms = true;
-          defaults.email = "victorbuch@protonmail.com";
-          certs.${cert} = {
-            domain = lib.head cfg.hosts;
-            extraDomainNames = lib.tail cfg.hosts;
-            dnsProvider = "cloudflare";
-            dnsResolver = "1.1.1.1:53";
-            environmentFile = config.sops.templates."acme-cloudflare.env".path;
-            group = "netbird-proxy";
-          };
+        security.acme.certs.${cert} = {
+          domain = lib.head cfg.hosts;
+          extraDomainNames = lib.tail cfg.hosts;
+          group = "netbird-proxy";
         };
 
         users.groups.netbird-proxy = { };
@@ -74,9 +62,7 @@
             "acme-${cert}.service"
           ];
           environment = {
-            NB_PROXY_DOMAIN = host;
-            NB_PROXY_MANAGEMENT_ADDRESS = "http://127.0.0.1:8081";
-            NB_PROXY_ALLOW_INSECURE = "true"; # that address is this machine
+            NB_PROXY_DOMAIN = config.homelab.netbirdHost;
             NB_PROXY_ADDRESS = address;
             NB_PROXY_HEALTH_ADDRESS = "127.0.0.1:8084";
             NB_PROXY_WG_PORT = "51821";

@@ -100,7 +100,7 @@
 
       config = {
         homelab.netbird.state = {
-          url = "https://netbird.${hl.domain}";
+          url = "https://${hl.netbirdHost}";
           # Checked, never written: these are settings of the whole account.
           account = {
             inherit (cfg) range;
@@ -268,7 +268,7 @@
               # Without this it dials NetBird's own cloud.
               ManagementURL = {
                 Scheme = "https";
-                Host = "netbird.${hl.domain}:443";
+                Host = "${hl.netbirdHost}:443";
               };
               # Its resolver takes port 53 on the mesh address. Started before
               # AdGuard, that would keep AdGuard, and the home's DNS, from starting.

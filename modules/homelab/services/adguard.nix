@@ -113,7 +113,7 @@
                 {
                   # Runs on wash. Devices must find it even though the rest of
                   # the domain is on mal.
-                  domain = "netbird.${hl.domain}";
+                  domain = hl.netbirdHost;
                   answer = hl.washIp;
                   enabled = true;
                 }

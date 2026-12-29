@@ -158,9 +158,7 @@ let
         "user"
         "server"
         "homelab-facts"
-        "netbird-server"
-        "netbird-proxy"
-        "traefik"
+        "netbird-edge"
       ];
       extraModules = [
         inputs.disko.nixosModules.disko

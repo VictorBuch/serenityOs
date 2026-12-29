@@ -1,15 +1,15 @@
 # NetBird's control plane: management, signal, relay, STUN and embedded login in
 # one process, plus the dashboard. Traefik ends TLS for this one hostname; the
-# reverse proxy for services is netbird-proxy.nix. Needs traefik.nix.
+# reverse proxy for services is netbird-proxy.nix. Part of netbird-edge.nix.
 {
-  flake.modules.nixos.netbird-server =
+  flake.modules.nixos.netbird-edge =
     {
       config,
       pkgs,
       ...
     }:
     let
-      host = "netbird.${config.homelab.domain}";
+      host = config.homelab.netbirdHost;
       url = "https://${host}";
       serverPort = 8081;
       dashboardPort = 8083;
@@ -117,6 +117,12 @@
         };
       };
 
+      # Where the proxy (netbird-proxy.nix) finds this server.
+      systemd.services.netbird-proxy.environment = {
+        NB_PROXY_MANAGEMENT_ADDRESS = "http://127.0.0.1:${toString serverPort}";
+        NB_PROXY_ALLOW_INSECURE = "true"; # that address is this machine
+      };
+
       networking.firewall.allowedUDPPorts = [ 3478 ]; # STUN
 
       services.netbird.server.dashboard = {
@@ -145,9 +151,6 @@
       # requests for sites served by netbird-proxy over this connection (see
       # netbird-proxy.nix).
       security.acme.certs.${host} = {
-        dnsProvider = "cloudflare";
-        dnsResolver = "1.1.1.1:53";
-        environmentFile = config.sops.templates."acme-cloudflare.env".path; # netbird-proxy.nix
         group = config.services.traefik.group;
         reloadServices = [ "traefik.service" ]; # which restarts it, as it cannot reload
       };

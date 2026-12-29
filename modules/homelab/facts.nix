@@ -54,6 +54,12 @@
           default = "89.58.12.15";
           description = "Public IP of wash, the Netcup VPS running NetBird's server";
         };
+        netbirdHost = lib.mkOption {
+          type = lib.types.str;
+          default = "netbird.${hl.domain}";
+          defaultText = "netbird.<domain>";
+          description = "Hostname of NetBird's server and dashboard, on wash";
+        };
       };
 
       config = {

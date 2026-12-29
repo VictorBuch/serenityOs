@@ -32,8 +32,10 @@ Your devices ══ mesh ══▶ mal: AdGuard (names), Caddy :443, SSH, LAN, e
 
 | File                                     | Aspect           | Hosts        | Owns                                                                |
 | ---------------------------------------- | ---------------- | ------------ | ------------------------------------------------------------------- |
-| `modules/nixos/netbird-server.nix`       | `netbird-server` | wash         | Combined server and dashboard |
-| `modules/nixos/netbird-proxy.nix`        | `netbird-proxy`  | wash         | The proxy, its certificate, and which hostnames Traefik passes to it |
+| `modules/nixos/netbird-edge.nix`         | `netbird-edge`   | wash         | What the certificates of the next three share                       |
+| `modules/nixos/traefik.nix`              | `netbird-edge`   | wash         | Ports 80 and 443                                                    |
+| `modules/nixos/netbird-server.nix`       | `netbird-edge`   | wash         | Combined server and dashboard |
+| `modules/nixos/netbird-proxy.nix`        | `netbird-edge`   | wash         | The proxy, its certificate, and which hostnames Traefik passes to it |
 | `modules/homelab/services/netbird.nix`   | `homelab`        | mal          | mal's peer, NetBird SSH, and the sync from `homelab.records`          |
 | `modules/apps/utilities/netbird.nix`     | `netbird`        | jayne, inara | GUI client: NixOS module on jayne, Homebrew cask on inara           |
 
@@ -264,7 +266,7 @@ existing wildcard certificate. The proxy's own certificate waits for Phase 4.
 **Done when:** both logins work, the backup login works with Pocket-ID unreachable,
 and Pangolin's sites still load. Met on 2026-12-28: with the tunnel to mal cut, the
 server restarted in 30 s twice and the backup admin got in.
-**Undo:** remove `netbird-server` from wash's `features`.
+**Undo:** then, remove `netbird-server` from wash's `features`. It is part of `netbird-edge` now.
 
 ### Restoring NetBird
 

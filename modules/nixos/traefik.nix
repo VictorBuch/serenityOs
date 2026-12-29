@@ -1,7 +1,7 @@
 # Traefik holds ports 80 and 443 on wash. It ends TLS for netbird.<domain> only
 # (netbird-server.nix) and passes every other site on unopened (netbird-proxy.nix).
 {
-  flake.modules.nixos.traefik =
+  flake.modules.nixos.netbird-edge =
     {
       lib,
       ...

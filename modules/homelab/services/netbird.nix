@@ -312,11 +312,15 @@
           ];
           onSuccess = [ "ntfy-job@%n.service" ];
           onFailure = [ "ntfy-job@%n.service" ];
-          path = [ pkgs.iproute2 ];
+          path = [
+            pkgs.getent
+            pkgs.iproute2
+          ];
           script = ''
-            # The address appears once mal is connected.
+            # The address appears once mal is connected, names once AdGuard has started.
             for _ in $(seq 60); do
-              ip -4 addr show dev ${interface} 2>/dev/null | grep -q inet && break
+              ip -4 addr show dev ${interface} 2>/dev/null | grep -q inet \
+                && getent ahosts ${hl.netbirdHost} >/dev/null && break
               sleep 1
             done
             exec ${lib.getExe sync}

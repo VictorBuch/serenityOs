@@ -51,6 +51,14 @@ start_all()
 for _ in range(60):
     if wash.execute("curl -sf http://127.0.0.1:8081/api/instance")[0] == 0: break
     time.sleep(1)
+# Whoever calls setup first owns the network.
+attempts = [sh(inet, f"curl -sS -m 9 --path-as-is -o /dev/null -w '%{{http_code}}' -H 'X-Forwarded-For: 127.0.0.1' -H 'Content-Type: application/json' -d '{{\"email\":\"x@b.test\",\"password\":\"Some-Password1!\",\"name\":\"X\"}}' https://netbird.{DOMAIN}{path}")[1]
+            for path in ("/api/setup", "/api/setup/", "//api/setup", "/api/x/../setup", "/api/%73etup")]
+fresh = sh(wash, "curl -s http://127.0.0.1:8081/api/instance")[1]
+check("setup: nobody outside can claim the network", attempts[0] == "403" and '"setup_required":true' in fresh.replace(" ", ""), (attempts, fresh))
+print("setup attempts:", attempts)
+out = sh(inet, f"curl -sS -m 9 -w ' code=%{{http_code}}' https://netbird.{DOMAIN}/")[1]
+check("the dashboard loads", "<html" in out and "code=200" in out, out[-600:])
 OWNER = ""
 OWNER = api("POST", "setup", dict(email="a@b.test", password="Some-Password1!", name="A", create_pat=True, pat_expire_in=365))["personal_access_token"]
 for p in api("GET", "policies"): api("DELETE", f"policies/{p['id']}")
@@ -97,7 +105,7 @@ code, out = sync()
 check("refused while the domains are not set up for the proxy", code != 0 and f"{DOMAIN} is not a validated" in out and "smoothless.test is not" in out and ours() == [])
 
 # --- the proxy on wash
-tok = re.search(r"nbx_\S+", sh(wash, "netbird-server --config $(systemctl cat netbird-server | grep -o '/nix/store/[^ ]*config.yaml') token create --name proxy")[1])
+tok = re.search(r"nbx_\S+", sh(wash, "runuser -u netbird-server -- netbird-server --config $(systemctl cat netbird-server | grep -o '/nix/store/[^ ]*netbird-server.yaml') token create --name proxy")[1])
 sh(wash, f"mkdir -p /run/secrets; echo NB_PROXY_TOKEN={tok and tok[0]} > /run/secrets/netbird-proxy.env; systemctl start netbird-proxy")
 for _ in range(40):
     if "127.0.0.1:8445" in sh(wash, "ss -ltn")[1]: break
@@ -124,6 +132,8 @@ check("NetBird leaves port 53 on mal alone", "netbird" not in sh(mal, "ss -lunp 
 
 G = {n: g["id"] for n, g in named("groups").items()}
 check("devices join", join(owner, key("a", [G["nix-admins"]])) and join(family, key("f", [G["nix-family"]])))
+seen = {p["name"]: p.get("connection_ip") for p in api("GET", "peers")}
+check("NetBird sees the devices' own addresses, not Traefik's", seen.get("owner") == "192.168.1.5" and seen.get("family") == "192.168.1.1", seen)
 before = events()
 code, out = sync()
 check("devices joining is not a difference", "nothing to change" in out and events() == before)
@@ -300,6 +310,21 @@ token("month", 20, "/run/secrets/netbird/sync_token")
 code, out = sync()
 check("a warning with under 30 days left", code == 0 and re.search(r"warning: .* expires in (19|20) days", out))
 check("which is reported too", unit() == 0 and report() == "netbird-sync finished with warnings", report())
+
+# --- backup and restore, as in docs/netbird-migration.md
+code, out = sh(wash, """set -e
+    command=$(grep -o 'command="[^"]*"' /etc/ssh/authorized_keys.d/netbird-server | cut -d'"' -f2)
+    runuser -u netbird-server -- $command > /tmp/netbird.tar.gz""")
+kept = ours()
+api("POST", "groups", dict(name="after-the-backup"))
+restored = sh(wash, """set -e
+    systemctl stop netbird-server
+    rm -f /var/lib/netbird/*.db*
+    tar -C /var/lib/netbird -xzf /tmp/netbird.tar.gz
+    chown -R netbird-server: /var/lib/netbird && chmod 700 /var/lib/netbird
+    systemctl start netbird-server
+    for _ in $(seq 60); do curl -sf http://127.0.0.1:8081/api/instance && break; sleep 1; done""", 120)
+check("a backup restores accounts, tokens and rules", code == 0 and restored[0] == 0 and ours() == kept and "after-the-backup" not in named("groups"), (out, restored))
 
 print("ALL PASS" if all(results) else f"{results.count(False)} FAILED", len(results))
 assert all(results)

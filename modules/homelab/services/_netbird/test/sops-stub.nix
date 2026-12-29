@@ -35,7 +35,10 @@ in
   };
   config.sops.placeholder = lib.genAttrs [
     "cloudflare/api_token"
+    "netbird/cookie_key"
     "netbird/proxy_token"
+    "netbird/relay_secret"
+    "netbird/store_key"
     "radarr_api_key"
     "sonarr_api_key"
   ] (_: "placeholder");

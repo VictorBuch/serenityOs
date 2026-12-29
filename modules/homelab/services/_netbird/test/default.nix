@@ -1,5 +1,5 @@
 # netbird-sync against a real NetBird server, with fake hosts, a private CA and
-# local DNS. mal imports the real modules, so the generated state is tested too.
+# local DNS. wash and mal import the real modules, so what they run is what is tested.
 { pkgs }:
 let
   inherit (pkgs) lib;
@@ -187,6 +187,7 @@ pkgs.testers.runNixOSTest {
         ./sops-stub.nix
         (import ../../../facts.nix).flake.modules.nixos.homelab-facts
         (import ../../../../nixos/netbird-proxy.nix { self = null; }).flake.modules.nixos.netbird-proxy
+        (import ../../../../nixos/netbird-server.nix).flake.modules.nixos.netbird-server
       ];
       homelab.domain = domain;
       homelab.netbirdProxy = {
@@ -198,6 +199,9 @@ pkgs.testers.runNixOSTest {
         "d /var/lib/acme/netbird-proxy 0755"
         "L /var/lib/acme/netbird-proxy/fullchain.pem - - - - ${certs}/proxy.crt"
         "L /var/lib/acme/netbird-proxy/key.pem - - - - ${certs}/proxy.key"
+        "d /var/lib/acme/netbird.${domain} 0755"
+        "L /var/lib/acme/netbird.${domain}/fullchain.pem - - - - ${certs}/netbird.crt"
+        "L /var/lib/acme/netbird.${domain}/key.pem - - - - ${certs}/netbird.key"
       ];
       # Waits for its token, which the test makes.
       systemd.services.netbird-proxy.wantedBy = lib.mkForce [ ];
@@ -220,82 +224,35 @@ pkgs.testers.runNixOSTest {
         serviceConfig.StateDirectory = "crowdsec-test";
         serviceConfig.WorkingDirectory = "/var/lib/crowdsec-test";
       };
-      systemd.services.netbird-server = {
-        wantedBy = [ "multi-user.target" ];
-        after = [ "network-online.target" ];
-        wants = [ "network-online.target" ];
-        environment = {
-          NB_SETUP_PAT_ENABLED = "true";
-          NB_DISABLE_GEOLOCATION = "true";
-          NB_AUTH_SECRET = "relay-secret";
-          NB_STORE_ENCRYPTION_KEY = "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=";
-        };
-        serviceConfig = {
-          ExecStart = "${pkgs.netbird-combined}/bin/netbird-server --config ${
-            (pkgs.formats.json { }).generate "config.yaml" {
-              server = {
-                listenAddress = "127.0.0.1:8081";
-                exposedAddress = "https://netbird.${domain}:443";
-                stunPorts = [ 3478 ];
-                metricsPort = 9090;
-                healthcheckAddress = "127.0.0.1:9000";
-                logLevel = "info";
-                logFile = "console";
-                dataDir = "/var/lib/netbird/";
-                disableAnonymousMetrics = true;
-                disableGeoliteUpdate = true;
-                store.engine = "sqlite";
-                auth = {
-                  issuer = "https://netbird.${domain}/oauth2";
-                  dashboardRedirectURIs = [ "https://netbird.${domain}/nb-auth" ];
-                  cliRedirectURIs = [ "http://localhost:53000/" ];
-                };
-                reverseProxy.trustedHTTPProxies = [ "127.0.0.1/32" ];
-              };
-            }
-          }";
-          StateDirectory = "netbird";
-          Restart = "on-failure";
-          RestartSec = 2;
-        };
-      };
+      sops.templates."netbird-server.env".path = "${pkgs.writeText "netbird-server.env" ''
+        NB_AUTH_SECRET=relay-secret
+        NB_STORE_ENCRYPTION_KEY=MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=
+        NB_IDP_SESSION_COOKIE_ENCRYPTION_KEY=01234567890123456789012345678901
+      ''}";
+      systemd.services.netbird-server.environment.NB_SETUP_PAT_ENABLED = "true"; # the test's own token
+      services.openssh.enable = true; # writes down the backup's key and command
       services.traefik = {
         enable = true;
-        staticConfigOptions.entryPoints.websecure.address = ":443";
+        staticConfigOptions.entryPoints = {
+          web.address = ":80";
+          websecure.address = ":443";
+        };
         dynamicConfigOptions = {
           tls.certificates = [
             {
               certFile = "${certs}/w.crt"; # Pangolin's
               keyFile = "${certs}/w.key";
             }
-            {
-              certFile = "${certs}/netbird.crt";
-              keyFile = "${certs}/netbird.key";
-            }
           ];
           http = {
-            routers.grpc = {
-              entryPoints = [ "websecure" ];
-              rule = "Host(`netbird.${domain}`) && (PathPrefix(`/signalexchange.SignalExchange/`) || PathPrefix(`/management.ManagementService/`))";
-              service = "h2c";
-              tls = { };
-            };
-            routers.http = {
-              entryPoints = [ "websecure" ];
-              rule = "Host(`netbird.${domain}`)";
-              service = "http";
-              tls = { };
-            };
             # Pangolin keeps a route for every site that has moved, and must lose.
             routers.pangolin = {
               entryPoints = [ "websecure" ];
               rule = lib.concatMapStringsSep " || " (h: "Host(`${h}`)") hosts;
-              service = "http";
+              service = "netbird-api";
               priority = 100;
               tls = { };
             };
-            services.h2c.loadBalancer.servers = [ { url = "h2c://127.0.0.1:8081"; } ];
-            services.http.loadBalancer.servers = [ { url = "http://127.0.0.1:8081"; } ];
           };
         };
       };

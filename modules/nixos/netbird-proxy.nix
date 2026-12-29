@@ -18,6 +18,7 @@
       cfg = config.homelab.netbirdProxy;
       host = "netbird.${config.homelab.domain}";
       address = "127.0.0.1:8445"; # Pangolin's Gerbil has 8443
+      websecure = "127.0.0.1:8447"; # Traefik's own sites, once something has moved
       cert = "netbird-proxy";
     in
     {
@@ -197,19 +198,48 @@
           ];
         };
 
-        # Matched by name before any of Pangolin's routes, and passed on unopened.
-        services.traefik.dynamicConfigOptions.tcp = lib.mkIf (cfg.moved != [ ]) {
-          routers.netbird-proxy = {
-            entryPoints = [ "websecure" ];
-            rule = lib.concatMapStringsSep " || " (h: "HostSNI(`${h}`)") cfg.moved;
-            service = "netbird-proxy";
-            tls.passthrough = true;
+        # Port 443 gets an entry point of its own that only sorts by name and opens
+        # nothing: moved sites go to NetBird, the rest to `websecure`, now behind it.
+        # Side by side on one entry point does not work: Traefik prefers any HTTP route
+        # for a hostname over a passthrough one, whatever the priority, and Pangolin
+        # keeps its routes. Both hops carry the visitor's address in the PROXY protocol.
+        services.traefik = lib.mkIf (cfg.moved != [ ]) {
+          staticConfigOptions.entryPoints = {
+            edge.address = ":443";
+            websecure = {
+              address = lib.mkForce websecure;
+              proxyProtocol.trustedIPs = [ "127.0.0.1/32" ];
+            };
           };
-          services.netbird-proxy.loadBalancer = {
-            servers = [ { inherit address; } ];
-            serversTransport = "netbird-proxy";
+          dynamicConfigOptions.tcp = {
+            routers = {
+              netbird-proxy = {
+                entryPoints = [ "edge" ];
+                rule = lib.concatMapStringsSep " || " (h: "HostSNI(`${h}`)") cfg.moved;
+                service = "netbird-proxy";
+                tls.passthrough = true;
+              };
+              websecure = {
+                entryPoints = [ "edge" ];
+                rule = "HostSNI(`*`)";
+                service = "websecure";
+                tls.passthrough = true;
+              };
+            };
+            services =
+              lib.mapAttrs
+                (_: address: {
+                  loadBalancer = {
+                    servers = [ { inherit address; } ];
+                    serversTransport = "visitor-address";
+                  };
+                })
+                {
+                  netbird-proxy = address;
+                  inherit websecure;
+                };
+            serversTransports.visitor-address.proxyProtocol.version = 2;
           };
-          serversTransports.netbird-proxy.proxyProtocol.version = 2;
         };
       };
     };

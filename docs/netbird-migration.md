@@ -184,6 +184,13 @@ Vaultwarden runs on mal.
 - **CrowdSec does not read Traefik's log** *(tested on a sample line)*. Its label on wash
   is `traefik`, but `journalctl` puts a date first, which only the label `syslog` expects.
 
+- **Traefik prefers its own routes** *(seen live)*. An HTTP route for an exact hostname
+  beats a passthrough route for it, whatever the priority, so Pangolin kept `tools` after
+  it had moved. Once a site has moved, a separate entry point on 443 sorts by name first,
+  and Traefik's own sites listen behind it on `127.0.0.1:8447`.
+- **A switch could leave Traefik on its old settings** *(seen live)*. Gerbil's `Upholds=`
+  starts it again before the new units are loaded. `stopIfChanged = false` on both closes
+  that gap; after a rollback to an older version, restart Traefik by hand.
 - **NetBird's rules for mal itself know ports, not addresses** *(tested)*. Family may use
   443 on mal, so an address of its own did not keep them out of `admins` sites. Those are
   on port 8446; the firewall leads 443 on `10.78.0.1` there. Ports opened on the LAN with
@@ -326,9 +333,10 @@ none of the admin-only things.
 Create every proxy service up front. Traffic moves only when Traefik is told to
 pass a hostname to the NetBird proxy, so each step can be undone alone.
 
-Written, and tested in containers, but not live: the proxy, Caddy's port 8444 and the
-sync of `public` and `sso` records. `homelab.netbird.publish` on mal and
-`homelab.netbirdProxy.moved` on wash are still off and empty.
+Steps 1 and 2 are done: `homelab.netbird.publish` is on since 2026-12-29. `tools` moved
+the same day. The rest followed in one step instead of batches, and `id.victorbuch.com`
+right after: left on Pangolin, it broke the `sso` sites. A login ends on Pocket-ID's
+connection, whose wildcard certificate made the browser reuse it for the site. `homelab.netbirdProxy.moved` on wash decides which sites go through NetBird.
 
 1. By hand, in this order:
    1. In Cloudflare, add two `CNAME` records with the proxy (orange cloud) off:

@@ -55,6 +55,12 @@ in
   # jump on one end broke the tunnel on 2026-08-27.
   autoupgrade.enable = false;
 
+  # Every public site goes to NetBird instead of Pangolin (Phase 4). To send one back:
+  # lib.subtractLists [ "<hostname>" ] config.homelab.netbirdProxy.hosts
+  # Not only Pocket-ID: a login passes through it, and the browser then reuses that
+  # connection, so the site it returns to would open through Pangolin as well.
+  homelab.netbirdProxy.moved = config.homelab.netbirdProxy.hosts;
+
   zramSwap.enable = true;
 
   user.userName = username;
@@ -154,7 +160,14 @@ in
     "-+${pkgs.iproute2}/bin/ip link delete wg0"
   ];
 
+  # A switch normally stops a changed unit, loads the new units, then starts it.
+  # Upholds= starts these two again in between, with their old settings, and the
+  # switch then finds them running and leaves them: on 2026-12-29 traefik kept its
+  # old config that way. One restart after the new units are loaded has no such gap.
+  systemd.services.gerbil.stopIfChanged = false;
+
   systemd.services.traefik = {
+    stopIfChanged = false;
     requires = lib.mkForce [ ];
     partOf = lib.mkForce [ ];
 

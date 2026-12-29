@@ -286,6 +286,14 @@ pkgs.testers.runNixOSTest {
               service = "http";
               tls = { };
             };
+            # Pangolin keeps a route for every site that has moved, and must lose.
+            routers.pangolin = {
+              entryPoints = [ "websecure" ];
+              rule = lib.concatMapStringsSep " || " (h: "Host(`${h}`)") hosts;
+              service = "http";
+              priority = 100;
+              tls = { };
+            };
             services.h2c.loadBalancer.servers = [ { url = "h2c://127.0.0.1:8081"; } ];
             services.http.loadBalancer.servers = [ { url = "http://127.0.0.1:8081"; } ];
           };

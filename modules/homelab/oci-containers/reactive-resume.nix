@@ -210,7 +210,7 @@
 
         # --- Main Reactive Resume Container ---
         virtualisation.oci-containers.containers.reactive-resume = {
-          image = "amruthpillai/reactive-resume:v6.1.2";
+          image = "amruthpillai/reactive-resume:v6.1.4";
           autoStart = true;
           dependsOn = [
             "rxresume-postgres"
